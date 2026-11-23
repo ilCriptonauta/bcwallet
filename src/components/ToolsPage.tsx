@@ -1317,9 +1317,50 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                     </div>
 
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center justify-between px-1 flex-wrap gap-2">
                         <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Database className="w-3 h-3" /> Attributes</label>
-                        <button onClick={addProperty} className="text-brand-yellow hover:text-brand-yellow/80 transition-colors flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest"><PlusCircle className="w-4 h-4" /> Add Row</button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              try {
+                                localStorage.setItem('bcw_mint_template', JSON.stringify({
+                                  royalties: assetForm.royalties,
+                                  tags: assetForm.tags,
+                                  collection: assetForm.collection,
+                                  properties: assetForm.properties,
+                                }));
+                              } catch {}
+                            }}
+                            className="text-slate-400 hover:text-brand-yellow transition-colors text-[10px] font-black uppercase tracking-widest"
+                            title="Save current attributes, tags & royalties as template"
+                          >
+                            Save Template
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              try {
+                                const raw = localStorage.getItem('bcw_mint_template');
+                                if (raw) {
+                                  const tpl = JSON.parse(raw);
+                                  setAssetForm(prev => ({
+                                    ...prev,
+                                    royalties: tpl.royalties ?? prev.royalties,
+                                    tags: tpl.tags ?? prev.tags,
+                                    collection: tpl.collection || prev.collection,
+                                    properties: Array.isArray(tpl.properties) && tpl.properties.length > 0 ? tpl.properties : prev.properties,
+                                  }));
+                                }
+                              } catch {}
+                            }}
+                            className="text-slate-400 hover:text-brand-orange transition-colors text-[10px] font-black uppercase tracking-widest"
+                            title="Load saved attributes, tags & royalties template"
+                          >
+                            Load Template
+                          </button>
+                          <button onClick={addProperty} className="text-brand-yellow hover:text-brand-yellow/80 transition-colors flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest"><PlusCircle className="w-4 h-4" /> Add Row</button>
+                        </div>
                       </div>
                       <div className="space-y-3">
                         {assetForm.properties.map((prop, idx) => (

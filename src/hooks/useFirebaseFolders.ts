@@ -361,5 +361,70 @@ export const useFirebaseFolders = (walletAddress: string | undefined) => {
         }
     };
 
-    return { folders, folderContents, favorites, favoriteCollections, isPro, preferences, loading, createFolder, deleteFolder, addItemToFolder, addItemsToFolder, removeItemFromFolder, removeItemsFromFolder, toggleFavorite, toggleFavoriteCollection, updatePreferences };
+    const setFolderCover = async (folderId: string, nftIdentifier: string) => {
+        if (!walletAddress) return;
+        const currentItems = folderContents[folderId] || [];
+        const targetIndex = currentItems.findIndex(item => item.identifier === nftIdentifier);
+        if (targetIndex <= 0) return; // Already cover or not found
+
+        const targetItem = currentItems[targetIndex];
+        const reordered = [targetItem, ...currentItems.slice(0, targetIndex), ...currentItems.slice(targetIndex + 1)];
+
+        setFolderContents(prev => ({ ...prev, [folderId]: reordered }));
+        setFolders(prev => prev.map(f => f.id === folderId ? {
+            ...f,
+            previewImages: reordered.slice(0, 4).map(i => i.imageUrl || i.identifier)
+        } : f));
+
+        try {
+            const folderRef = doc(db, 'users', walletAddress, 'folders', folderId);
+            await updateDoc(folderRef, { items: JSON.parse(JSON.stringify(reordered)) });
+        } catch (err) {
+            setFolderContents(prev => ({ ...prev, [folderId]: currentItems }));
+            setFolders(prev => prev.map(f => f.id === folderId ? {
+                ...f,
+                previewImages: currentItems.slice(0, 4).map(i => i.imageUrl || i.identifier)
+            } : f));
+            console.error('Firebase setFolderCover error:', err);
+        }
+    };
+
+    const reconcileOwnedNfts = async (ownedIdentifiers: Set<string>) => {
+        if (!walletAddress || loading || ownedIdentifiers.size === 0) return;
+
+        // 1. Reconcile favorites
+        const validFavs = favorites.filter(f => ownedIdentifiers.has(f.identifier));
+        if (validFavs.length !== favorites.length) {
+            setFavorites(validFavs);
+            try {
+                const userRef = doc(db, 'users', walletAddress);
+                await setDoc(userRef, { favorites: JSON.parse(JSON.stringify(validFavs)) }, { merge: true });
+            } catch (err) {
+                console.error('Firebase reconcile favorites error:', err);
+            }
+        }
+
+        // 2. Reconcile each custom folder
+        for (const folder of folders) {
+            if (folder.id.startsWith('temp-')) continue;
+            const currentItems = folderContents[folder.id] || [];
+            const validItems = currentItems.filter(item => ownedIdentifiers.has(item.identifier));
+            if (validItems.length !== currentItems.length) {
+                setFolderContents(prev => ({ ...prev, [folder.id]: validItems }));
+                setFolders(prev => prev.map(f => f.id === folder.id ? {
+                    ...f,
+                    itemCount: validItems.length,
+                    previewImages: validItems.slice(0, 4).map(i => i.imageUrl || i.identifier)
+                } : f));
+                try {
+                    const folderRef = doc(db, 'users', walletAddress, 'folders', folder.id);
+                    await updateDoc(folderRef, { items: JSON.parse(JSON.stringify(validItems)) });
+                } catch (err) {
+                    console.error(`Firebase reconcile folder ${folder.id} error:`, err);
+                }
+            }
+        }
+    };
+
+    return { folders, folderContents, favorites, favoriteCollections, isPro, preferences, loading, createFolder, deleteFolder, addItemToFolder, addItemsToFolder, removeItemFromFolder, removeItemsFromFolder, toggleFavorite, toggleFavoriteCollection, updatePreferences, setFolderCover, reconcileOwnedNfts };
 };

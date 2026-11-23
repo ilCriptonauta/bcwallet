@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import './styles/globals.css';
 
 import { walletConnectV2ProjectId } from './config/sharedConfig';
 import { EnvironmentsEnum, InitAppType } from './lib';

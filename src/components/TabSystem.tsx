@@ -90,19 +90,56 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     removeItemsFromFolder: fbRemoveItemsFromFolder,
     toggleFavorite: fbToggleFavorite,
     toggleFavoriteCollection: fbToggleFavoriteCollection,
-    updatePreferences: fbUpdatePreferences
+    updatePreferences: fbUpdatePreferences,
+    setFolderCover: fbSetFolderCover,
+    reconcileOwnedNfts: fbReconcileOwnedNfts
   } = useFirebaseFolders(walletAddress);
 
   const [filterType, setFilterType] = useState<'ALL' | 'NFT' | 'SFT'>('ALL');
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR'>('DEFAULT');
   const [selectedCollectionFilter, setSelectedCollectionFilter] = useState<string | null>(null);
+  const [toastNotice, setToastNotice] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
+  const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
+
+  const showToast = (message: string, type: 'success' | 'info' | 'error' = 'info') => {
+    setToastNotice({ message, type });
+    setTimeout(() => {
+      setToastNotice((prev) => (prev?.message === message ? null : prev));
+    }, 3200);
+  };
 
   const isMainTabActive = viewMode === 'Collectibles' && (activeTab === 'Overview' || activeTab === 'SFTs' || activeTab === 'Collections');
   const nftsQuery = useAccountNfts({
     address: walletAddress,
     collection: selectedCollectionFilter || undefined,
     enabled: isMainTabActive,
-    pageSize: 30
+    pageSize: 100
   });
+
+  // Automatically load all pages when viewing Collections or a specific collection so no items are missed
+  useEffect(() => {
+    if ((activeTab === 'Collections' || activeCollectionId) && nftsQuery.hasMore && !nftsQuery.isLoading) {
+      void nftsQuery.loadMore();
+    }
+  }, [activeTab, activeCollectionId, nftsQuery.hasMore, nftsQuery.isLoading, nftsQuery.loadMore]);
+
+  // Auto-reconcile Firebase folders & favorites when the complete unfiltered wallet NFT list is loaded
+  const reconciledRef = useRef(false);
+  useEffect(() => {
+    if (
+      !reconciledRef.current &&
+      walletAddress &&
+      !selectedCollectionFilter &&
+      !nftsQuery.isLoading &&
+      !nftsQuery.hasMore &&
+      !nftsQuery.error &&
+      nftsQuery.items.length > 0
+    ) {
+      reconciledRef.current = true;
+      const ownedSet = new Set(nftsQuery.items.map((n) => n.identifier));
+      void fbReconcileOwnedNfts(ownedSet);
+    }
+  }, [walletAddress, selectedCollectionFilter, nftsQuery.isLoading, nftsQuery.hasMore, nftsQuery.error, nftsQuery.items, fbReconcileOwnedNfts]);
 
   const { 
     handleSendNft: _handleSendNft, 
@@ -278,7 +315,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     if (!folderTitle.trim()) return;
 
     if (firebaseFolders.length >= maxFolders) {
-      alert(`You've reached the limit of ${maxFolders} folders!${!hasProAccess ? ' Get a Bacon PASS license to unlock up to 50 folders.' : ''}`);
+      showToast(`You've reached the limit of ${maxFolders} folders!${!hasProAccess ? ' Get a Bacon PASS license to unlock up to 50 folders.' : ''}`, 'error');
       return;
     }
 
@@ -295,14 +332,20 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     setFolderTitle('');
     setFolderDesc('');
     setIsCreateModalOpen(false);
+    showToast('Folder created successfully!', 'success');
   };
 
   const handleDeleteFolder = async (e: React.MouseEvent, folderId: string | number) => {
     e.stopPropagation();
-    if (confirm('Are you sure you want to delete this folder? The NFTs inside will remain in your wallet.')) {
-      await fbDeleteFolder(folderId.toString());
-      setOpenFolderMenuId(null);
-    }
+    setOpenFolderMenuId(null);
+    setFolderToDelete(folderId.toString());
+  };
+
+  const confirmDeleteFolder = async () => {
+    if (!folderToDelete) return;
+    await fbDeleteFolder(folderToDelete);
+    setFolderToDelete(null);
+    showToast('Folder deleted. Your NFTs remain safe in your wallet.', 'info');
   };
 
   const handleShareFolder = (e: React.MouseEvent, folder: UserFolder) => {
@@ -590,12 +633,12 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               e.stopPropagation();
               setOpenMenuId(null);
               if (!hasProAccess) {
-                alert('This feature is only for PRO users. Get a Bacon PASS license to unlock it!');
+                showToast('This feature is only for PRO users. Get a Bacon PASS license to unlock it!', 'error');
                 return;
               }
               const avatarUrl = nft.originalImageUrl || nft.imageUrl;
               fbUpdatePreferences({ avatarUrl });
-              alert('Avatar successfully updated!');
+              showToast('Avatar successfully updated!', 'success');
             }} 
             className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all"
           >
@@ -604,6 +647,22 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               <span className={!hasProAccess ? "text-gray-400" : ""}>{hasProAccess ? "Set as Avatar" : "Pro Feature: Avatar"}</span>
             </div>
           </button>
+          {viewMode === 'Management' && activeFolder && activeFolder.id !== 'favorites' && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpenMenuId(null);
+                void fbSetFolderCover(activeFolder.id.toString(), nft.identifier);
+                showToast('Folder cover updated!', 'success');
+              }}
+              className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all"
+            >
+              <div className="flex items-center gap-4 md:gap-2">
+                <Square className="w-5 h-5 md:w-4 md:h-4 text-amber-500" />
+                <span>Set as Folder Cover</span>
+              </div>
+            </button>
+          )}
           <button 
             onClick={(e) => {
               e.stopPropagation();
@@ -807,6 +866,19 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       return matchesSearch;
     });
 
+    const floorMap = new Map<string, number>();
+    for (const stat of portfolio.collectionStats) {
+      floorMap.set(stat.collection, stat.floorEgld || 0);
+    }
+
+    if (sortBy === 'AZ') {
+      allItems.sort((a, b) => (a.name || a.identifier).localeCompare(b.name || b.identifier, undefined, { sensitivity: 'base' }));
+    } else if (sortBy === 'COUNT') {
+      allItems.sort((a, b) => (parseInt(b.balance || '1', 10) || 1) - (parseInt(a.balance || '1', 10) || 1));
+    } else if (sortBy === 'FLOOR') {
+      allItems.sort((a, b) => (floorMap.get(b.collection) || 0) - (floorMap.get(a.collection) || 0));
+    }
+
     // Grouping logic used by Overview and Collections
     const collectionsMap = new Map<string, NormalizedNft[]>();
     for (const item of allItems) {
@@ -826,6 +898,13 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       const bFav = firebaseFavoriteCollections.includes(b.id);
       if (aFav !== bFav) {
         return aFav ? -1 : 1;
+      }
+      if (sortBy === 'COUNT') {
+        const diff = b.items.length - a.items.length;
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'FLOOR') {
+        const diff = (floorMap.get(b.id) || 0) - (floorMap.get(a.id) || 0);
+        if (diff !== 0) return diff;
       }
       return (a.name || a.id).localeCompare(b.name || b.id, undefined, { sensitivity: 'base' });
     });
@@ -1972,10 +2051,28 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   </button>
                 ))}
 
-                {(filterType !== 'ALL' || selectedCollectionFilter) && (
+                <div className="h-4 w-px bg-gray-200 dark:bg-white/10 mx-1" />
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR');
+                    haptics.trigger('selection');
+                  }}
+                  className="px-3 py-1.5 rounded-full font-black text-[11px] bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500/40 cursor-pointer"
+                  aria-label="Sort collectibles"
+                >
+                  <option value="DEFAULT">Sort: Default</option>
+                  <option value="AZ">Sort: A → Z</option>
+                  <option value="COUNT">Sort: Most Owned</option>
+                  <option value="FLOOR">Sort: Highest Floor</option>
+                </select>
+
+                {(filterType !== 'ALL' || selectedCollectionFilter || sortBy !== 'DEFAULT') && (
                   <button
                     onClick={() => {
                       setFilterType('ALL');
+                      setSortBy('DEFAULT');
                       setSelectedCollectionFilter(null);
                       haptics.trigger('selection');
                     }}
@@ -2430,6 +2527,56 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         setBurnQuantity={setBurnQuantity}
         onConfirmBurn={handleBurnNft}
       />
+
+      {/* Custom Delete Folder Confirmation Modal */}
+      {folderToDelete && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" onClick={() => setFolderToDelete(null)} />
+          <div className="relative w-full max-w-sm bg-white dark:bg-[#1a1a1a] rounded-[2rem] border border-gray-100 dark:border-white/10 p-6 shadow-2xl space-y-5 text-center animate-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6 text-red-500" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-black dark:text-white">Delete Folder?</h3>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 leading-relaxed">
+                Are you sure you want to delete this folder? All NFTs inside will remain safely in your wallet.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setFolderToDelete(null)}
+                className="py-3 rounded-xl font-black text-xs bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteFolder}
+                className="py-3 rounded-xl font-black text-xs bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20 transition-all active:scale-95"
+              >
+                Delete Folder
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Toast Notice */}
+      {toastNotice && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[300] px-5 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center gap-2.5 text-xs font-black animate-in fade-in slide-in-from-top-4 duration-300 bg-[#151518]/95 text-white border-white/15">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              toastNotice.type === 'error'
+                ? 'bg-red-500'
+                : toastNotice.type === 'success'
+                  ? 'bg-green-500'
+                  : 'bg-orange-500'
+            }`}
+          />
+          <span>{toastNotice.message}</span>
+        </div>
+      )}
     </div>
   );
 };
