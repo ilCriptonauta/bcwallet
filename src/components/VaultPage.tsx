@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useVaultAssets } from '@/hooks/useVaultAssets';
 import { BadgeUnlockModal } from '@/components/vault/BadgeUnlockModal';
+import { GlassTabs } from '@/components/liquid-glass';
 
 interface VaultPageProps {
   isFullVersion: boolean;
@@ -163,28 +164,30 @@ const VaultPage: React.FC<VaultPageProps> = ({ isFullVersion }) => {
                   Unlock special badges based on the assets in your wallet
                 </p>
               </div>
-              {/* View toggle — only show when there are unlocked badges */}
+              {/* View toggle — only show when there are unlocked badges (Liquid Glass) */}
               {unlockedBadges.length > 0 && (
-                <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                  <button
-                    onClick={() => setBadgesViewMode('single')}
-                    className={`p-1.5 rounded-lg transition-all ${
-                      badgesViewMode === 'single' ? 'bg-yellow-500 text-black shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                    title="Carousel view"
-                  >
-                    <Square className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setBadgesViewMode('grid')}
-                    className={`p-1.5 rounded-lg transition-all ${
-                      badgesViewMode === 'grid' ? 'bg-yellow-500 text-black shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                    title="Grid view"
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                  </button>
-                </div>
+                <GlassTabs<'single' | 'grid'>
+                  aria-label="Badges view mode"
+                  value={badgesViewMode}
+                  onValueChange={setBadgesViewMode}
+                  size="sm"
+                  highlightClassName="bg-yellow-500 shadow-md shadow-yellow-500/20"
+                  className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10"
+                  options={[
+                    {
+                      value: 'single',
+                      label: '',
+                      'aria-label': 'Carousel view',
+                      icon: <Square className={`w-4 h-4 ${badgesViewMode === 'single' ? 'text-black' : ''}`} />,
+                    },
+                    {
+                      value: 'grid',
+                      label: '',
+                      'aria-label': 'Grid view',
+                      icon: <LayoutGrid className={`w-4 h-4 ${badgesViewMode === 'grid' ? 'text-black' : ''}`} />,
+                    },
+                  ]}
+                />
               )}
             </div>
 
@@ -608,22 +611,30 @@ const VaultPage: React.FC<VaultPageProps> = ({ isFullVersion }) => {
                   </div>
                   
                   <div className="flex items-center gap-3">
-                    {/* View mode toggle (only for OnionxCards) */}
+                    {/* View mode toggle (only for OnionxCards — Liquid Glass) */}
                     {collection.ticker === 'ONXCRDS-ab712e' && collection.items.length > 0 && (
-                      <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                        <button
-                          onClick={() => setOnionCardsViewMode('single')}
-                          className={`p-1.5 rounded-lg transition-all ${onionCardsViewMode === 'single' ? 'bg-orange-500 text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}
-                        >
-                          <Square className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setOnionCardsViewMode('grid')}
-                          className={`p-1.5 rounded-lg transition-all ${onionCardsViewMode === 'grid' ? 'bg-orange-500 text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}
-                        >
-                          <LayoutGrid className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <GlassTabs<'single' | 'grid'>
+                        aria-label="OnionX Cards view mode"
+                        value={onionCardsViewMode}
+                        onValueChange={setOnionCardsViewMode}
+                        size="sm"
+                        highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
+                        className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10"
+                        options={[
+                          {
+                            value: 'single',
+                            label: '',
+                            'aria-label': 'Carousel view',
+                            icon: <Square className={`w-4 h-4 ${onionCardsViewMode === 'single' ? 'text-white' : ''}`} />,
+                          },
+                          {
+                            value: 'grid',
+                            label: '',
+                            'aria-label': 'Grid view',
+                            icon: <LayoutGrid className={`w-4 h-4 ${onionCardsViewMode === 'grid' ? 'text-white' : ''}`} />,
+                          },
+                        ]}
+                      />
                     )}
                     <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md bg-gradient-to-r ${collection.colorClass}`}>
                       {collection.ticker}

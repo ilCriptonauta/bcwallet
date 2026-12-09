@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { X, DollarSign, Send, Folder, Flame, Trash2 } from 'lucide-react';
+import { GlassCard, GlassButton } from '@/components/liquid-glass';
 import type { NormalizedNft } from '@/helpers';
 import type { UserFolder } from './types';
 
@@ -96,72 +97,92 @@ export const MultiSelectFloatingBar: React.FC<MultiSelectFloatingBarProps> = ({
         </div>
       </div>
 
-      {/* Desktop Floating Bar (>= md) */}
+      {/* Desktop Floating Bar (>= md) — Liquid Glass */}
       <div className="max-md:hidden fixed bottom-8 inset-x-0 z-[120] flex justify-center pointer-events-none px-4">
-        <div className="pointer-events-auto bg-[#121215] dark:bg-[#121215] border border-white/20 rounded-full px-6 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex items-center gap-6 backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-6 duration-300">
+        <GlassCard
+          live
+          blur={10}
+          tint={0.68}
+          className="pointer-events-auto rounded-full px-6 py-3 flex items-center gap-6 animate-in fade-in slide-in-from-bottom-6 duration-300"
+        >
           <div className="flex items-center gap-4">
             <button
               onClick={cancelSelection}
-              className="p-2 hover:bg-white/10 rounded-full transition-colors text-gray-400 hover:text-white"
+              className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors text-gray-500 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
               aria-label="Cancel selection"
             >
-              <X className="w-5 h-5 text-white" />
+              <X className="w-5 h-5" />
             </button>
-            <div className="h-6 w-px bg-white/20" />
+            <div className="h-6 w-px bg-black/10 dark:bg-white/20" />
             <div className="flex items-center gap-2.5">
-              <span className="text-sm font-black text-white whitespace-nowrap">
+              <span className="text-sm font-black whitespace-nowrap">
                 {selectedNfts.length} Selected
               </span>
-              <span className="text-[10px] text-orange-400 font-extrabold uppercase tracking-widest bg-orange-500/20 px-2.5 py-0.5 rounded-full border border-orange-500/30 whitespace-nowrap">
+              <span className="text-[10px] text-orange-500 dark:text-orange-400 font-extrabold uppercase tracking-widest bg-orange-500/15 px-2.5 py-0.5 rounded-full border border-orange-500/30 whitespace-nowrap">
                 Multi-Select
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            <GlassButton
+              material="tinted"
+              size="md"
               onClick={onOpenMultiSell}
-              className="flex items-center justify-center px-5 h-[44px] bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 text-gray-950 rounded-full font-black text-sm hover:scale-105 transition-all shadow-lg shadow-orange-500/25 gap-1.5 whitespace-nowrap"
+              icon={<DollarSign className="w-4 h-4 stroke-[2.5]" />}
+              iconPosition="start"
+              className="h-[42px] bg-[#FF5C00] text-white font-black text-sm shadow-lg shadow-orange-500/25"
             >
-              <DollarSign className="w-4 h-4 stroke-[2.5] shrink-0" />
-              <span>List on OOX ({selectedNfts.length})</span>
-            </button>
+              List on OOX ({selectedNfts.length})
+            </GlassButton>
 
-            <button
+            <GlassButton
+              material="clear"
+              size="md"
               onClick={onOpenMultiSend}
-              className="flex items-center justify-center px-5 h-[44px] bg-white/10 hover:bg-white/15 text-white rounded-full font-bold text-sm hover:scale-105 transition-all border border-white/10 gap-1.5 whitespace-nowrap"
+              icon={<Send className="w-4 h-4 text-orange-500 dark:text-orange-400" />}
+              iconPosition="start"
+              className="h-[42px] font-bold text-sm"
             >
-              <Send className="w-4 h-4 text-orange-400 shrink-0" />
-              <span>Send</span>
-            </button>
+              Send
+            </GlassButton>
 
-            <button
+            <GlassButton
+              material="clear"
+              size="md"
               onClick={onOpenMoveModal}
-              className="flex items-center justify-center px-5 h-[44px] bg-white/10 hover:bg-white/15 text-white rounded-full font-bold text-sm hover:scale-105 transition-all border border-white/10 gap-1.5 whitespace-nowrap"
+              icon={<Folder className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
+              iconPosition="start"
+              className="h-[42px] font-bold text-sm"
             >
-              <Folder className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Move</span>
-            </button>
+              Move
+            </GlassButton>
 
-            <button
+            <GlassButton
+              material="tinted"
+              size="md"
               onClick={onOpenMultiBurn}
-              className="flex items-center justify-center px-4 h-[44px] bg-red-500/15 hover:bg-red-500/25 text-red-400 rounded-full font-bold text-sm hover:scale-105 transition-all border border-red-500/30 gap-1.5 whitespace-nowrap"
+              icon={<Flame className="w-4 h-4 text-white" />}
+              iconPosition="start"
+              className="h-[42px] bg-red-500/90 text-white font-bold text-sm"
             >
-              <Flame className="w-4 h-4 text-red-400 shrink-0" />
-              <span>Burn</span>
-            </button>
+              Burn
+            </GlassButton>
 
             {activeFolder && (
-              <button
+              <GlassButton
+                material="tinted"
+                size="md"
                 onClick={onOpenRemoveConfirmation}
-                className="flex items-center justify-center px-4 h-[44px] bg-red-500/15 hover:bg-red-500/25 text-red-400 rounded-full font-bold text-sm hover:scale-105 transition-all border border-red-500/30 gap-1.5 shrink-0 whitespace-nowrap"
+                icon={<Trash2 className="w-4 h-4 text-white" />}
+                iconPosition="start"
+                className="h-[42px] bg-red-500/90 text-white font-bold text-sm"
               >
-                <Trash2 className="w-4 h-4 text-red-400" />
-                <span>Remove</span>
-              </button>
+                Remove
+              </GlassButton>
             )}
           </div>
-        </div>
+        </GlassCard>
       </div>
     </>
   );

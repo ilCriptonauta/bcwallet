@@ -1,10 +1,12 @@
+import { NETWORKS, EGLD } from '@oox-marketplace/sdk-core';
+
 export type ViewMode = 'Collectibles' | 'Management';
 export type TabId = 'Overview' | 'SFTs' | 'Collections' | string;
 
-export const OOX_CONTRACT_ADDRESS = "erd1qqqqqqqqqqqqqpgqwp73w2a9eyzs64eltupuz3y3hv798vlv899qrjnflg";
+export const OOX_CONTRACT_ADDRESS = NETWORKS.mainnet.marketplaceContract;
 
 export const OOX_PAYMENT_TOKENS = [
-  { identifier: 'EGLD', ticker: 'EGLD', decimals: 18 },
+  { identifier: EGLD, ticker: 'EGLD', decimals: 18 },
   { identifier: 'USDC-c76f1f', ticker: 'USDC', decimals: 6 },
   { identifier: 'ONX-3e51c8', ticker: 'ONX', decimals: 18 },
 ];

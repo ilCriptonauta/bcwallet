@@ -41,6 +41,7 @@ import {
 } from './tab/types';
 import { NftActivityHistory } from './tab/NftActivityHistory';
 import { MultiSelectFloatingBar } from './tab/MultiSelectFloatingBar';
+import { GlassTabs, GlassButton, GlassCard } from '@/components/liquid-glass';
 
 
 const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
@@ -1869,39 +1870,36 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             </div>
           )}
 
-          <div className="relative flex items-center p-1 bg-white dark:bg-white/5 rounded-full border border-gray-100 dark:border-white/10 shadow-lg backdrop-blur-xl">
-            {/* Sliding pill */}
-            <div
-              className="absolute top-1 bottom-1 rounded-full bg-orange-500 shadow-lg shadow-orange-500/20 transition-all duration-300 ease-out"
-              style={{
-                width: 'calc(50% - 4px)',
-                left: viewMode === 'Collectibles' ? '4px' : 'calc(50%)',
-              }}
-            />
-            <button
-              onClick={() => {
-                setViewMode('Collectibles');
+          <GlassTabs<ViewMode>
+            aria-label="View mode"
+            value={viewMode}
+            onValueChange={(next) => {
+              setViewMode(next);
+              if (next === 'Collectibles') {
                 setActiveTab('Overview');
                 setActiveCollectionId(null);
-                setSearchQuery('');
-              }}
-              className={`relative z-10 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-black transition-colors duration-300 ${viewMode === 'Collectibles' ? 'text-white' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>Collectibles</span>
-            </button>
-            <button
-              onClick={() => {
-                setViewMode('Management');
+              } else {
                 setActiveFolder(null);
-                setSearchQuery('');
-              }}
-              className={`relative z-10 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-black transition-colors duration-300 ${viewMode === 'Management' ? 'text-white' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
-            >
-              <Folder className="w-3.5 h-3.5" />
-              <span>Management</span>
-            </button>
-          </div>
+              }
+              setSearchQuery('');
+              haptics.trigger('selection');
+            }}
+            size="md"
+            highlightClassName="bg-orange-500 shadow-lg shadow-orange-500/20"
+            className="bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-lg backdrop-blur-xl"
+            options={[
+              {
+                value: 'Collectibles',
+                icon: <LayoutDashboard className={`w-3.5 h-3.5 ${viewMode === 'Collectibles' ? 'text-white' : ''}`} />,
+                label: <span className={`text-xs font-black ${viewMode === 'Collectibles' ? 'text-white' : ''}`}>Collectibles</span>,
+              },
+              {
+                value: 'Management',
+                icon: <Folder className={`w-3.5 h-3.5 ${viewMode === 'Management' ? 'text-white' : ''}`} />,
+                label: <span className={`text-xs font-black ${viewMode === 'Management' ? 'text-white' : ''}`}>Management</span>,
+              },
+            ]}
+          />
 
           <div className="flex items-center justify-center gap-2.5 w-full max-w-md">
             <div
@@ -1965,33 +1963,37 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               )}
             </div>
 
-            {/* Grid Layout Toggle (2-Option Sliding Pill) */}
-            <div className="relative flex items-center h-10 p-1 bg-white dark:bg-white/5 rounded-full border border-gray-100 dark:border-white/10 shadow-sm shrink-0">
-              {/* Sliding pill */}
-              <div
-                className="absolute top-1 bottom-1 w-8 rounded-full bg-orange-500 shadow-md shadow-orange-500/20 transition-all duration-300 ease-out"
-                style={{
-                  left: !isLargeGrid ? '4px' : 'calc(100% - 36px)',
-                }}
-              />
-              <button
-                onClick={() => setIsLargeGrid(false)}
-                className={`relative z-10 w-8 h-8 flex items-center justify-center rounded-full transition-colors duration-300 ${!isLargeGrid ? 'text-white' : 'text-gray-400 hover:text-gray-900 dark:hover:text-white'}`}
-                title="Compact Grid"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setIsLargeGrid(true)}
-                className={`relative z-10 w-8 h-8 flex items-center justify-center rounded-full transition-colors duration-300 ${isLargeGrid ? 'text-white' : 'text-gray-400 hover:text-gray-900 dark:hover:text-white'}`}
-                title="Large Grid"
-              >
-                <Square className="w-4 h-4" />
-              </button>
-            </div>
+            {/* Grid Layout Toggle (Liquid Glass Lens) */}
+            <GlassTabs<'compact' | 'large'>
+              aria-label="Grid layout"
+              value={isLargeGrid ? 'large' : 'compact'}
+              onValueChange={(next) => {
+                setIsLargeGrid(next === 'large');
+                haptics.trigger('selection');
+              }}
+              size="md"
+              highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
+              className="h-10 bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-sm shrink-0"
+              options={[
+                {
+                  value: 'compact',
+                  label: '',
+                  'aria-label': 'Compact Grid',
+                  icon: <LayoutGrid className={`w-4 h-4 ${!isLargeGrid ? 'text-white' : ''}`} />,
+                },
+                {
+                  value: 'large',
+                  label: '',
+                  'aria-label': 'Large Grid',
+                  icon: <Square className={`w-4 h-4 ${isLargeGrid ? 'text-white' : ''}`} />,
+                },
+              ]}
+            />
 
-            {/* Multi-Select Toggle Button */}
-            <button
+            {/* Multi-Select Toggle Button (Liquid Glass) */}
+            <GlassButton
+              material={isSelectionMode || selectedNfts.length > 0 ? 'tinted' : 'clear'}
+              size="md"
               onClick={() => {
                 if (isSelectionMode || selectedNfts.length > 0) {
                   cancelSelection();
@@ -2000,31 +2002,35 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 }
                 haptics.trigger('selection');
               }}
-              className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all duration-300 shrink-0 shadow-sm ${
-                isSelectionMode || selectedNfts.length > 0 
-                  ? 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/20 scale-105' 
-                  : 'bg-white dark:bg-white/5 border-gray-100 dark:border-white/10 text-gray-400 hover:text-gray-900 dark:hover:text-white'
+              className={`w-10 h-10 !px-0 shrink-0 ${
+                isSelectionMode || selectedNfts.length > 0
+                  ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'text-gray-500 dark:text-gray-300'
               }`}
               title={isSelectionMode || selectedNfts.length > 0 ? "Cancel Multi-Select" : "Enable Multi-Select"}
+              aria-label={isSelectionMode || selectedNfts.length > 0 ? "Cancel Multi-Select" : "Enable Multi-Select"}
             >
               <CheckSquare className="w-4 h-4" />
-            </button>
+            </GlassButton>
 
-            {/* Toggle Portfolio Value Card Button */}
-            <button
+            {/* Toggle Portfolio Value Card Button (Liquid Glass) */}
+            <GlassButton
+              material={showValueCard ? 'tinted' : 'clear'}
+              size="md"
               onClick={() => {
                 setShowValueCard(!showValueCard);
                 haptics.trigger('selection');
               }}
-              className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all duration-300 shrink-0 shadow-sm ${
-                showValueCard 
-                  ? 'bg-orange-500/15 text-orange-500 border-orange-500/30' 
-                  : 'bg-white dark:bg-white/5 border-gray-100 dark:border-white/10 text-gray-400 hover:text-orange-500'
+              className={`w-10 h-10 !px-0 shrink-0 ${
+                showValueCard
+                  ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'text-orange-500'
               }`}
               title={showValueCard ? "Hide Portfolio Value" : "Show Portfolio Value"}
+              aria-label={showValueCard ? "Hide Portfolio Value" : "Show Portfolio Value"}
             >
-              <TrendingUp className="w-4 h-4 text-orange-500" />
-            </button>
+              <TrendingUp className={`w-4 h-4 ${showValueCard ? 'text-white' : 'text-orange-500'}`} />
+            </GlassButton>
           </div>
 
           {/* Advanced Filter Toolbar (Type & Collection Pills) */}
@@ -2034,22 +2040,22 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 mr-1 flex items-center gap-1">
                   <Filter className="w-3 h-3 text-orange-500" /> Filter:
                 </span>
-                {(['ALL', 'NFT', 'SFT'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => {
-                      setFilterType(t);
-                      haptics.trigger('selection');
-                    }}
-                    className={`px-3 py-1.5 rounded-full font-black text-[11px] transition-all ${
-                      filterType === t
-                        ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
-                        : 'bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {t === 'ALL' ? 'All Types' : t === 'NFT' ? 'NFTs Only' : 'SFTs Only'}
-                  </button>
-                ))}
+                <GlassTabs<'ALL' | 'NFT' | 'SFT'>
+                  aria-label="Filter asset type"
+                  value={filterType}
+                  onValueChange={(t) => {
+                    setFilterType(t);
+                    haptics.trigger('selection');
+                  }}
+                  size="sm"
+                  highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
+                  className="bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10"
+                  options={[
+                    { value: 'ALL', label: <span className={`font-black text-[11px] ${filterType === 'ALL' ? 'text-white' : ''}`}>All Types</span> },
+                    { value: 'NFT', label: <span className={`font-black text-[11px] ${filterType === 'NFT' ? 'text-white' : ''}`}>NFTs Only</span> },
+                    { value: 'SFT', label: <span className={`font-black text-[11px] ${filterType === 'SFT' ? 'text-white' : ''}`}>SFTs Only</span> },
+                  ]}
+                />
 
                 <div className="h-4 w-px bg-gray-200 dark:bg-white/10 mx-1" />
 
@@ -2123,28 +2129,28 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             </div>
           )}
 
-          {/* Horizontal Tabs */}
+          {/* Horizontal Tabs (Liquid Glass) */}
           {viewMode === 'Collectibles' && (
-            <div className="relative flex items-center justify-center gap-6 md:gap-8 overflow-x-auto scrollbar-hide no-scrollbar w-full px-1">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  ref={(el) => { tabRefs.current[tab.id] = el; }}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setActiveCollectionId(null);
-                  }}
-                  className="relative pb-2 group whitespace-nowrap"
-                >
-                  <span className={`text-sm font-black transition-colors ${activeTab === tab.id ? 'text-gray-900 dark:text-white' : 'text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200'}`}>
-                    {tab.label}
-                  </span>
-                </button>
-              ))}
-              {/* Sliding underline */}
-              <div
-                className="absolute bottom-0 h-1 bg-orange-500 rounded-full transition-all duration-300 ease-out"
-                style={tabIndicatorStyle}
+            <div className="flex items-center justify-center overflow-x-auto scrollbar-hide no-scrollbar w-full px-1">
+              <GlassTabs<string>
+                aria-label="Collectibles sections"
+                value={activeTab}
+                onValueChange={(next) => {
+                  setActiveTab(next);
+                  setActiveCollectionId(null);
+                  haptics.trigger('selection');
+                }}
+                size="md"
+                highlightClassName="bg-white dark:bg-white/15 shadow-sm"
+                className="bg-black/[0.04] dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/10"
+                options={tabs.map((tab) => ({
+                  value: tab.id,
+                  label: (
+                    <span className={`text-xs sm:text-sm font-black ${activeTab === tab.id ? 'text-orange-500 dark:text-white' : ''}`}>
+                      {tab.label}
+                    </span>
+                  ),
+                }))}
               />
             </div>
           )}
@@ -2528,11 +2534,11 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         onConfirmBurn={handleBurnNft}
       />
 
-      {/* Custom Delete Folder Confirmation Modal */}
+      {/* Custom Delete Folder Confirmation Modal (Liquid Glass) */}
       {folderToDelete && (
         <div className="fixed inset-0 z-[260] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" onClick={() => setFolderToDelete(null)} />
-          <div className="relative w-full max-w-sm bg-white dark:bg-[#1a1a1a] rounded-[2rem] border border-gray-100 dark:border-white/10 p-6 shadow-2xl space-y-5 text-center animate-in zoom-in-95 duration-200">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-xl" onClick={() => setFolderToDelete(null)} />
+          <GlassCard blur={12} tint={0.78} className="relative w-full max-w-sm rounded-[2rem] p-6 space-y-5 text-center animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6 text-red-500" />
             </div>
@@ -2543,22 +2549,24 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
+              <GlassButton
+                material="clear"
+                size="md"
                 onClick={() => setFolderToDelete(null)}
-                className="py-3 rounded-xl font-black text-xs bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10 transition-all"
+                className="w-full rounded-xl font-black text-xs"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                material="tinted"
+                size="md"
                 onClick={confirmDeleteFolder}
-                className="py-3 rounded-xl font-black text-xs bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20 transition-all active:scale-95"
+                className="w-full rounded-xl font-black text-xs bg-red-500 text-white shadow-lg shadow-red-500/20"
               >
                 Delete Folder
-              </button>
+              </GlassButton>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
 

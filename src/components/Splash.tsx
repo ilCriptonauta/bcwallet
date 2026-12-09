@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { LogIn } from 'lucide-react';
+import { GlassSlideToConfirm } from '@/components/liquid-glass';
 
 interface SplashProps {
   onLogin: () => void;
@@ -49,15 +50,25 @@ const Splash: React.FC<SplashProps> = ({ onLogin }) => {
           </div>
         </div>
 
-        {/* Bottom: Login Button */}
+        {/* Bottom: Liquid Glass Slide to Connect */}
         <div className="pb-8 sm:pb-4 md:pb-0 w-full px-6 flex justify-center">
-          <button
-            onClick={onLogin}
-            className="group relative flex w-full max-w-[280px] sm:max-w-[240px] items-center justify-center space-x-3 bg-white text-black px-6 py-4 sm:py-3 rounded-2xl sm:rounded-xl font-black sm:font-bold text-base sm:text-sm hover:bg-brand-orange hover:text-black transition-all active:scale-95 shadow-xl shadow-brand-orange/10"
-          >
-            <LogIn className="w-5 h-5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
-            <span>Login with Wallet</span>
-          </button>
+          <div className="w-full max-w-[290px] sm:max-w-[270px]">
+            <GlassSlideToConfirm
+              onConfirm={onLogin}
+              pendingLabel="Connecting..."
+              successLabel="Connected"
+              size="lg"
+              hint
+              shimmer
+              mirror
+              resetAfter={2500}
+              icon={<LogIn className="w-5 h-5" />}
+              fillClassName="bg-[#FF5C00] text-white font-black"
+              className="border border-white/10 shadow-2xl shadow-brand-orange/15 font-bold tracking-tight"
+            >
+              Slide to connect
+            </GlassSlideToConfirm>
+          </div>
         </div>
       </div>
     </div>

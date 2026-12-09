@@ -5,6 +5,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import GalleryCarousel, { type GalleryNft } from '@/components/GalleryCarousel';
 import { NftMedia } from '@/components/NftMedia';
+import { GlassTabs } from '@/components/liquid-glass';
 import { Folder, ExternalLink, Loader2, X, Share2, Zap, Copy, Check, LayoutGrid, Square } from 'lucide-react';
 import { use } from 'react';
 
@@ -276,40 +277,30 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
 
         {!folderData.description && <div className="mb-8" />}
 
-        {/* View Mode Toggle */}
+        {/* View Mode Toggle (Liquid Glass) */}
         <div className="flex items-center justify-center mb-10 md:mb-14">
-          <div className="relative flex items-center bg-white/5 border border-white/10 rounded-full p-1.5 shadow-inner">
-            {/* Animated Slider Background */}
-            <div 
-              className={`absolute top-1.5 bottom-1.5 w-10 bg-orange-500 rounded-full shadow-lg shadow-orange-500/20 transition-transform duration-300 ease-out z-0 ${
-                viewMode === 'carousel' ? 'translate-x-0' : 'translate-x-full'
-              }`}
-            />
-            
-            <button
-              onClick={() => setViewMode('carousel')}
-              className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-colors duration-300 z-10 ${
-                viewMode === 'carousel' 
-                  ? 'text-white' 
-                  : 'text-white/40 hover:text-white'
-              }`}
-              aria-label="Carousel view"
-            >
-              <Square className={`w-5 h-5 transition-transform duration-300 ${viewMode === 'carousel' ? 'scale-110' : 'scale-100'}`} />
-            </button>
-
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-colors duration-300 z-10 ${
-                viewMode === 'grid' 
-                  ? 'text-white' 
-                  : 'text-white/40 hover:text-white'
-              }`}
-              aria-label="Grid view"
-            >
-              <LayoutGrid className={`w-5 h-5 transition-transform duration-300 ${viewMode === 'grid' ? 'scale-110' : 'scale-100'}`} />
-            </button>
-          </div>
+          <GlassTabs<'carousel' | 'grid'>
+            aria-label="Gallery view mode"
+            value={viewMode}
+            onValueChange={setViewMode}
+            size="lg"
+            highlightClassName="bg-orange-500 shadow-lg shadow-orange-500/20"
+            className="bg-white/5 border border-white/10 shadow-inner"
+            options={[
+              {
+                value: 'carousel',
+                label: '',
+                'aria-label': 'Carousel view',
+                icon: <Square className={`w-5 h-5 ${viewMode === 'carousel' ? 'text-white' : ''}`} />,
+              },
+              {
+                value: 'grid',
+                label: '',
+                'aria-label': 'Grid view',
+                icon: <LayoutGrid className={`w-5 h-5 ${viewMode === 'grid' ? 'text-white' : ''}`} />,
+              },
+            ]}
+          />
         </div>
 
         {/* Content (Carousel or Grid) */}

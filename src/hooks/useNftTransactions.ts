@@ -5,11 +5,17 @@ import {
   Transaction,
   TransactionsFactoryConfig, 
   TransferTransactionsFactory, 
-  TokenManagementTransactionsFactory, 
-  SmartContractTransactionsFactory 
+  TokenManagementTransactionsFactory
 } from '@multiversx/sdk-core';
-import BigNumber from 'bignumber.js';
 import { signAndSendTransactions, type NormalizedNft } from '@/helpers';
+import {
+  getOOXClient,
+  parseNftIdentifier,
+  normalizePriceInput,
+  parseAmount,
+  deadlineFromDays,
+  type BulkListItem,
+} from '@/lib/oox';
 
 interface UseNftTransactionsProps {
   walletAddress: string | null;
@@ -201,64 +207,39 @@ export function useNftTransactions({
     if (!walletAddress) return;
 
     try {
-      const toHex = (str: string) => Array.from(new TextEncoder().encode(str))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-
-      const hexToUint8Array = (hex: string) => {
-        const matches = hex.match(/.{1,2}/g);
-        return new Uint8Array(matches ? matches.map(byte => parseInt(byte, 16)) : []);
-      };
-
-      const priceBN = new BigNumber(sellPrice);
       const tokenConfig = OOX_PAYMENT_TOKENS.find(t => t.identifier === selectedPaymentToken);
       const decimals = tokenConfig?.decimals ?? 18;
-      const priceRaw = priceBN.times(new BigNumber(10).pow(decimals)).toFixed(0);
-      
-      const lastDashIndex = nftToSell.identifier.lastIndexOf('-');
-      if (lastDashIndex === -1) throw new Error("Invalid NFT identifier format.");
+      const priceAtomic = parseAmount(normalizePriceInput(sellPrice), decimals);
+      if (priceAtomic <= 0n) {
+        throw new Error('Listing price must be greater than 0.');
+      }
 
-      const collection = nftToSell.identifier.substring(0, lastDashIndex);
-      const nonce = parseInt(nftToSell.identifier.substring(lastDashIndex + 1), 16);
+      const { collection, nftNonce } = parseNftIdentifier(nftToSell.identifier);
+      const finalQuantity = nftToSell.type === 'NFT' ? 1n : BigInt(parseInt(sellQuantity, 10) || 1);
+      const oox = getOOXClient(network?.chainId, OOX_CONTRACT_ADDRESS);
 
-      let priceHex = BigInt(priceRaw).toString(16);
-      if (priceHex.length % 2 !== 0) priceHex = '0' + priceHex;
+      const listParams = {
+        sender: walletAddress,
+        nfts: [{ collection, nftNonce, quantity: finalQuantity }],
+        minBid: priceAtomic,
+        maxBid: priceAtomic,
+        paymentToken: selectedPaymentToken,
+        deadline: deadlineFromDays(30),
+      };
 
-      const deadline = Math.floor(Date.now() / 1000) + 3600 * 24 * 30; // 30 days
-      let deadlineHex = deadline.toString(16);
-      if (deadlineHex.length % 2 !== 0) deadlineHex = '0' + deadlineHex;
-
-      const paymentTokenHex = toHex(selectedPaymentToken);
-      const finalQuantity = nftToSell.type === 'NFT' ? 1 : (parseInt(sellQuantity, 10) || 1);
-
-      const transfer = new TokenTransfer({
-        token: new Token({ identifier: collection, nonce: BigInt(nonce) }),
-        amount: BigInt(finalQuantity)
-      });
-
-      const factoryConfig = new TransactionsFactoryConfig({ chainID: network.chainId });
-      const factory = new SmartContractTransactionsFactory({ config: factoryConfig });
-
-      const txPromise = factory.createTransactionForExecute(
-        new Address(walletAddress),
-        {
-          contract: new Address(OOX_CONTRACT_ADDRESS),
-          function: 'auctionToken',
-          arguments: [
-            hexToUint8Array(priceHex), // min_bid
-            hexToUint8Array(priceHex), // max_bid
-            hexToUint8Array(deadlineHex),
-            hexToUint8Array(paymentTokenHex),
-          ],
-          tokenTransfers: [transfer],
-          gasLimit: 15000000n,
+      let transactions: Transaction[];
+      try {
+        transactions = await oox.prepareListing(listParams);
+      } catch (prepErr: unknown) {
+        // Re-throw explicit payment token rejection; fall back to local ABI builder on transient API/network errors
+        if (prepErr instanceof Error && prepErr.message.includes('not accepted by the marketplace')) {
+          throw prepErr;
         }
-      );
-
-      const tx = await txPromise;
+        transactions = await oox.tx.list(listParams);
+      }
 
       await signAndSendTransactions({
-        transactions: [tx],
+        transactions,
         transactionsDisplayInfo: {
           processingMessage: `Listing ${sellQuantity} edition(s) of ${nftToSell.name} for ${sellPrice} ${selectedPaymentToken.split('-')[0]}...`,
           errorMessage: 'Failed to list Asset.',
@@ -302,63 +283,70 @@ export function useNftTransactions({
     if (!walletAddress || nftsToSell.length === 0) return;
 
     try {
-      const toHex = (str: string) => Array.from(new TextEncoder().encode(str))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-
-      const hexToUint8Array = (hex: string) => {
-        const matches = hex.match(/.{1,2}/g);
-        return new Uint8Array(matches ? matches.map(byte => parseInt(byte, 16)) : []);
-      };
-
       const tokenConfig = OOX_PAYMENT_TOKENS.find(t => t.identifier === selectedPaymentToken);
       const decimals = tokenConfig?.decimals ?? 18;
-      const paymentTokenHex = toHex(selectedPaymentToken);
-      const deadline = Math.floor(Date.now() / 1000) + 3600 * 24 * 30; // 30 days
-      let deadlineHex = deadline.toString(16);
-      if (deadlineHex.length % 2 !== 0) deadlineHex = '0' + deadlineHex;
+      const deadline = deadlineFromDays(30);
+      const oox = getOOXClient(network?.chainId, OOX_CONTRACT_ADDRESS);
 
-      const factoryConfig = new TransactionsFactoryConfig({ chainID: network.chainId });
-      const factory = new SmartContractTransactionsFactory({ config: factoryConfig });
-
-      const transactions: Transaction[] = [];
-
+      const bulkItems: BulkListItem[] = [];
       for (const item of nftsToSell) {
-        const priceBN = new BigNumber(item.price);
-        const priceRaw = priceBN.times(new BigNumber(10).pow(decimals)).toFixed(0);
-        let priceHex = BigInt(priceRaw).toString(16);
-        if (priceHex.length % 2 !== 0) priceHex = '0' + priceHex;
-
-        const lastDashIndex = item.nft.identifier.lastIndexOf('-');
-        if (lastDashIndex === -1) continue;
-
-        const collection = item.nft.identifier.substring(0, lastDashIndex);
-        const nonce = parseInt(item.nft.identifier.substring(lastDashIndex + 1), 16);
-        const finalQuantity = item.nft.type === 'NFT' ? 1 : (parseInt(item.quantity, 10) || 1);
-
-        const transfer = new TokenTransfer({
-          token: new Token({ identifier: collection, nonce: BigInt(nonce) }),
-          amount: BigInt(finalQuantity)
+        const priceAtomic = parseAmount(normalizePriceInput(item.price), decimals);
+        if (priceAtomic <= 0n) {
+          throw new Error(`Invalid price for ${item.nft.name}.`);
+        }
+        const { collection, nftNonce } = parseNftIdentifier(item.nft.identifier);
+        const finalQuantity = item.nft.type === 'NFT' ? 1n : BigInt(parseInt(item.quantity, 10) || 1);
+        bulkItems.push({
+          collection,
+          nftNonce,
+          quantity: finalQuantity,
+          minBid: priceAtomic,
+          maxBid: priceAtomic,
         });
+      }
 
-        const txPromise = factory.createTransactionForExecute(
-          new Address(walletAddress),
-          {
-            contract: new Address(OOX_CONTRACT_ADDRESS),
-            function: 'auctionToken',
-            arguments: [
-              hexToUint8Array(priceHex),
-              hexToUint8Array(priceHex),
-              hexToUint8Array(deadlineHex),
-              hexToUint8Array(paymentTokenHex),
-            ],
-            tokenTransfers: [transfer],
-            gasLimit: 15000000n,
+      if (bulkItems.length === 0) return;
+
+      const firstPrice = bulkItems[0].minBid;
+      const allSamePrice = bulkItems.every(i => i.minBid === firstPrice);
+
+      let transactions: Transaction[];
+      if (allSamePrice) {
+        const listParams = {
+          sender: walletAddress,
+          nfts: bulkItems.map(({ collection, nftNonce, quantity }) => ({ collection, nftNonce, quantity })),
+          minBid: firstPrice,
+          maxBid: firstPrice,
+          paymentToken: selectedPaymentToken,
+          deadline,
+        };
+        try {
+          transactions = await oox.prepareListing(listParams);
+        } catch (prepErr: unknown) {
+          if (prepErr instanceof Error && prepErr.message.includes('not accepted by the marketplace')) {
+            throw prepErr;
           }
-        );
+          transactions = await oox.tx.list(listParams);
+        }
+      } else {
+        // Validate payment token against OOX config when reachable, without blocking on transient API failures
+        try {
+          const config = await oox.api.getConfig();
+          if (config.paymentTokens.length && !config.paymentTokens.includes(selectedPaymentToken)) {
+            throw new Error(`Payment token ${selectedPaymentToken} is not accepted by the marketplace`);
+          }
+        } catch (configErr: unknown) {
+          if (configErr instanceof Error && configErr.message.includes('not accepted by the marketplace')) {
+            throw configErr;
+          }
+        }
 
-        const tx = await txPromise;
-        transactions.push(tx);
+        transactions = await oox.tx.bulkList({
+          sender: walletAddress,
+          items: bulkItems,
+          paymentToken: selectedPaymentToken,
+          deadline,
+        });
       }
 
       if (transactions.length === 0) return;
@@ -366,9 +354,9 @@ export function useNftTransactions({
       await signAndSendTransactions({
         transactions,
         transactionsDisplayInfo: {
-          processingMessage: `Listing ${transactions.length} asset(s) on OOX Marketplace...`,
+          processingMessage: `Listing ${bulkItems.length} asset(s) on OOX Marketplace...`,
           errorMessage: 'Failed to list assets on OOX.',
-          successMessage: `Successfully listed ${transactions.length} asset(s) on OOX! 🎉`
+          successMessage: `Successfully listed ${bulkItems.length} asset(s) on OOX! 🎉`
         }
       });
 

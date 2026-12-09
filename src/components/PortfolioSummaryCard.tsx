@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { type PortfolioTrackerData } from '@/hooks/usePortfolioTracker';
+import { GlassCard } from '@/components/liquid-glass';
 
 interface PortfolioSummaryCardProps {
   portfolio: PortfolioTrackerData;
@@ -50,7 +51,11 @@ export const PortfolioSummaryCard: React.FC<PortfolioSummaryCardProps> = ({ port
     : '—';
 
   return (
-    <div className="relative w-full rounded-[2.5rem] bg-gradient-to-br from-white/90 via-white/80 to-orange-500/5 dark:from-[#151518]/90 dark:via-[#121214]/80 dark:to-orange-500/10 border border-gray-200/80 dark:border-white/10 p-6 md:p-8 shadow-2xl backdrop-blur-xl transition-all duration-500 group overflow-hidden">
+    <GlassCard
+      blur={8}
+      tint={0.78}
+      className="relative w-full rounded-[2.5rem] p-6 md:p-8 transition-all duration-500 group overflow-hidden"
+    >
       {/* Ambient background glow */}
       <div className="absolute -top-24 -right-24 w-60 h-60 bg-orange-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-orange-500/20 transition-all duration-700" />
       <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-yellow-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -239,6 +244,6 @@ export const PortfolioSummaryCard: React.FC<PortfolioSummaryCardProps> = ({ port
           </div>
         )}
       </div>
-    </div>
+    </GlassCard>
   );
 };

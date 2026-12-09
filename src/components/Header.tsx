@@ -8,6 +8,7 @@ import { useOnxBalance, useAccountNfts } from '@/helpers';
 import { useFirebaseFolders } from '@/hooks/useFirebaseFolders';
 import { usePortfolioTracker } from '@/hooks/usePortfolioTracker';
 import BigNumber from 'bignumber.js';
+import { GlassCard, GlassButton } from '@/components/liquid-glass';
 
 interface HeaderProps {
   isDarkMode: boolean;
@@ -293,13 +294,16 @@ const Header: React.FC<HeaderProps> = ({
             )}
 
             {!isLoggedIn ? (
-              <button
+              <GlassButton
+                material="tinted"
+                size="md"
                 onClick={onLogin}
-                className="flex items-center space-x-2 bg-slate-900 dark:bg-white text-white dark:text-black px-5 py-2.5 rounded-xl font-bold text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-black/10 dark:shadow-white/5"
+                icon={<LogIn className="w-4 h-4" />}
+                iconPosition="start"
+                className="bg-slate-900 dark:bg-white text-white dark:text-black rounded-xl font-bold text-sm shadow-lg"
               >
-                <LogIn className="w-4 h-4" />
                 <span className="hidden sm:inline">Login</span>
-              </button>
+              </GlassButton>
             ) : (
               /* ── Trigger button (same on mobile & desktop) ── */
               <div className="relative" ref={menuRef}>
@@ -317,11 +321,15 @@ const Header: React.FC<HeaderProps> = ({
                   <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
 
-                {/* ── DESKTOP DROPDOWN (md+) ── */}
+                {/* ── DESKTOP DROPDOWN (md+) — Liquid Glass ── */}
                 {isMenuOpen && (
-                  <div className="max-md:hidden absolute right-0 mt-3 w-72 bg-white dark:bg-[#0a0a0a] rounded-2xl shadow-2xl border border-slate-100 dark:border-white/10 p-2 overflow-hidden animate-in zoom-in-95 duration-200 z-[110]">
+                  <GlassCard
+                    blur={12}
+                    tint={0.82}
+                    className="max-md:hidden absolute right-0 mt-3 w-72 rounded-2xl p-2 overflow-hidden animate-in zoom-in-95 duration-200 z-[110]"
+                  >
                     {renderMenuContent()}
-                  </div>
+                  </GlassCard>
                 )}
               </div>
             )}
