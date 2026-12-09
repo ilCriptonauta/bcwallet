@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { memo, useState, useEffect, useRef } from 'react';
 
 type NftMediaProps = {
     src: string;
@@ -24,13 +24,15 @@ function extractIpfsPath(url: string): string | null {
     return match ? match[1] : null;
 }
 
-export const NftMedia: React.FC<NftMediaProps> = ({ src, alt, className, mimeType, loading = 'lazy', thumbnailFallback }) => {
+export const NftMedia: React.FC<NftMediaProps> = memo(({ src, alt, className, mimeType, loading = 'lazy', thumbnailFallback }) => {
     const [videoError, setVideoError] = useState(false);
     const [gatewayIndex, setGatewayIndex] = useState(0);
+    const fallbackUsedRef = useRef(false);
 
     useEffect(() => {
         setVideoError(false);
         setGatewayIndex(0);
+        fallbackUsedRef.current = false;
     }, [src]);
 
     const ipfsPath = extractIpfsPath(src);
@@ -47,8 +49,6 @@ export const NftMedia: React.FC<NftMediaProps> = ({ src, alt, className, mimeTyp
         /\.(mp4|webm|mov|ogv)(\?|$)/i.test(activeSrc)
     );
 
-    const isSvg = mimeType === 'image/svg+xml' || /\.svg(\?|$)/i.test(activeSrc);
-
     const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
         if (ipfsPath && gatewayIndex + 1 < IPFS_GATEWAYS.length) {
             setGatewayIndex((prev) => prev + 1);
@@ -57,7 +57,10 @@ export const NftMedia: React.FC<NftMediaProps> = ({ src, alt, className, mimeTyp
         const target = e.currentTarget;
         if (!videoError && thumbnailFallback && target.src !== thumbnailFallback) {
             target.src = thumbnailFallback;
-        } else {
+            return;
+        }
+        if (!fallbackUsedRef.current) {
+            fallbackUsedRef.current = true;
             target.src = `https://picsum.photos/seed/${alt.replace(/\s/g, '').toLowerCase() || 'nft'}/400/400`;
         }
     };
@@ -71,6 +74,7 @@ export const NftMedia: React.FC<NftMediaProps> = ({ src, alt, className, mimeTyp
                 loop
                 muted
                 playsInline
+                preload="metadata"
                 title={alt}
                 onError={() => {
                     if (ipfsPath && gatewayIndex + 1 < IPFS_GATEWAYS.length) {
@@ -84,32 +88,16 @@ export const NftMedia: React.FC<NftMediaProps> = ({ src, alt, className, mimeTyp
         );
     }
 
-    if (isSvg) {
-        return (
-            <object
-                data={activeSrc}
-                type="image/svg+xml"
-                className={className}
-                title={alt}
-            >
-                <img
-                    src={thumbnailFallback || activeSrc}
-                    alt={alt}
-                    className={className}
-                    loading={loading}
-                    onError={handleImageError}
-                />
-            </object>
-        );
-    }
-
     return (
         <img
             src={videoError && thumbnailFallback ? thumbnailFallback : activeSrc}
             alt={alt}
             className={className}
             loading={loading}
+            decoding="async"
             onError={handleImageError}
         />
     );
-};
+});
+
+NftMedia.displayName = 'NftMedia';

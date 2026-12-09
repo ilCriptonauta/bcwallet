@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Send, UserCheck, Layers } from 'lucide-react';
 import { NftMedia } from '../NftMedia';
+import { GlassCard } from '@/components/liquid-glass';
 import type { NormalizedNft } from '@/helpers';
 
 export interface MultiSendItem {
@@ -71,9 +72,11 @@ export const MultiSendModal: React.FC<MultiSendModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[250] flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-300 overscroll-contain" style={{ touchAction: 'none' }}>
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" onClick={onClose} />
-      <div 
-        className="relative w-full max-w-xl bg-white dark:bg-[#151518] rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl border-t border-gray-100 dark:border-white/10 md:border p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300 max-h-[90dvh] flex flex-col overflow-hidden"
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-xl" onClick={onClose} />
+      <GlassCard
+        blur={14}
+        tint={0.84}
+        className="relative w-full max-w-xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300 max-h-[90dvh] flex flex-col overflow-hidden"
         style={{ touchAction: 'auto' }}
       >
         {/* Mobile Drag Bar */}
@@ -170,7 +173,7 @@ export const MultiSendModal: React.FC<MultiSendModalProps> = ({
             <Send className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </GlassCard>
     </div>
   );
 };

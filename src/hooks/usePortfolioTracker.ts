@@ -228,10 +228,14 @@ export function usePortfolioTracker(nftsInput?: NormalizedNft[], overrideAddress
     const stats: CollectionFloorStat[] = [];
     let sumEgld = 0;
 
-    // Fetch floor prices in small sequential batches to respect rate limits
-    const BATCH_SIZE = 4;
+    // Fetch floor prices in small sequential batches to respect OOX's 10 req/s rate limit
+    const BATCH_SIZE = 3;
     for (let i = 0; i < collectionsList.length; i += BATCH_SIZE) {
       if (controller.signal.aborted) break;
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        if (controller.signal.aborted) break;
+      }
 
       const batch = collectionsList.slice(i, i + BATCH_SIZE);
       const results = await Promise.all(

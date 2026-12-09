@@ -1,15 +1,12 @@
-import { NETWORKS, EGLD } from '@oox-marketplace/sdk-core';
+import { NETWORKS, DEFAULT_OOX_PAYMENT_TOKENS, type OOXPaymentToken } from '@/lib/oox';
+import type { OoxListedItem } from '@/hooks/useOoxListings';
 
 export type ViewMode = 'Collectibles' | 'Management';
 export type TabId = 'Overview' | 'SFTs' | 'Collections' | string;
 
 export const OOX_CONTRACT_ADDRESS = NETWORKS.mainnet.marketplaceContract;
 
-export const OOX_PAYMENT_TOKENS = [
-  { identifier: EGLD, ticker: 'EGLD', decimals: 18 },
-  { identifier: 'USDC-c76f1f', ticker: 'USDC', decimals: 6 },
-  { identifier: 'ONX-3e51c8', ticker: 'ONX', decimals: 18 },
-];
+export const OOX_PAYMENT_TOKENS: OOXPaymentToken[] = DEFAULT_OOX_PAYMENT_TOKENS;
 
 export interface SelectedItem {
   id: number;
@@ -27,6 +24,7 @@ export interface SelectedItem {
   floorPrice?: string;
   type?: 'NFT' | 'SFT' | 'MetaESDT';
   balance?: string;
+  ooxListing?: OoxListedItem;
 }
 
 export interface UserFolder {

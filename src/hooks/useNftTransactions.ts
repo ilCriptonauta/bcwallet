@@ -15,6 +15,8 @@ import {
   parseAmount,
   deadlineFromDays,
   type BulkListItem,
+  type ListParams,
+  type SellListingOptions,
 } from '@/lib/oox';
 
 interface UseNftTransactionsProps {
@@ -202,29 +204,84 @@ export function useNftTransactions({
     sellPrice: string, 
     sellQuantity: string, 
     selectedPaymentToken: string,
-    onSuccess?: () => void
+    onSuccess?: () => void,
+    options?: SellListingOptions
   ) => {
     if (!walletAddress) return;
 
     try {
+      const mode = options?.mode ?? 'fixed';
       const tokenConfig = OOX_PAYMENT_TOKENS.find(t => t.identifier === selectedPaymentToken);
       const decimals = tokenConfig?.decimals ?? 18;
-      const priceAtomic = parseAmount(normalizePriceInput(sellPrice), decimals);
-      if (priceAtomic <= 0n) {
-        throw new Error('Listing price must be greater than 0.');
+      const ticker = tokenConfig?.ticker ?? selectedPaymentToken.split('-')[0];
+      const minBidAtomic = parseAmount(normalizePriceInput(sellPrice), decimals);
+      if (minBidAtomic <= 0n) {
+        throw new Error(mode === 'auction' ? 'Starting bid must be greater than 0.' : 'Listing price must be greater than 0.');
       }
 
       const { collection, nftNonce } = parseNftIdentifier(nftToSell.identifier);
       const finalQuantity = nftToSell.type === 'NFT' ? 1n : BigInt(parseInt(sellQuantity, 10) || 1);
       const oox = getOOXClient(network?.chainId, OOX_CONTRACT_ADDRESS);
+      const nowSec = Math.floor(Date.now() / 1000);
 
-      const listParams = {
+      let maxBidAtomic = minBidAtomic;
+      let minBidDiffAtomic: bigint | undefined;
+      let deadline = options?.deadline ?? deadlineFromDays(30);
+      let startTime: number | undefined;
+      let sftOnePerPayment: boolean | undefined;
+
+      if (mode === 'auction') {
+        // Buy Now price is optional; 0n means pure auction without instant buy-now
+        const cleanBuyNow = options?.buyNowPrice ? normalizePriceInput(options.buyNowPrice) : '';
+        if (cleanBuyNow) {
+          maxBidAtomic = parseAmount(cleanBuyNow, decimals);
+          if (maxBidAtomic <= minBidAtomic) {
+            throw new Error('Buy Now price must be strictly higher than the starting bid.');
+          }
+        } else {
+          maxBidAtomic = 0n;
+        }
+
+        // Minimum bid increment (optional)
+        const cleanMinDiff = options?.minBidDiff ? normalizePriceInput(options.minBidDiff) : '';
+        if (cleanMinDiff) {
+          minBidDiffAtomic = parseAmount(cleanMinDiff, decimals);
+          if (minBidDiffAtomic < 0n) {
+            throw new Error('Minimum bid increment cannot be negative.');
+          }
+        }
+
+        // Optional scheduled start time
+        if (options?.startTime !== undefined) {
+          if (options.startTime <= nowSec) {
+            throw new Error('Scheduled start time must be in the future.');
+          }
+          startTime = options.startTime;
+        }
+
+        // Validate deadline
+        if (!options?.deadline || options.deadline <= nowSec) {
+          throw new Error('Auction end time must be in the future.');
+        }
+        if (startTime !== undefined && options.deadline <= startTime) {
+          throw new Error('Auction end time must be after the scheduled start time.');
+        }
+        deadline = options.deadline;
+
+        // OOX contract requires sftOnePerPayment = false for auctions (sold as a lot)
+        sftOnePerPayment = false;
+      }
+
+      const listParams: ListParams = {
         sender: walletAddress,
         nfts: [{ collection, nftNonce, quantity: finalQuantity }],
-        minBid: priceAtomic,
-        maxBid: priceAtomic,
+        minBid: minBidAtomic,
+        maxBid: maxBidAtomic,
         paymentToken: selectedPaymentToken,
-        deadline: deadlineFromDays(30),
+        deadline,
+        ...(minBidDiffAtomic !== undefined ? { minBidDiff: minBidDiffAtomic } : {}),
+        ...(startTime !== undefined ? { startTime } : {}),
+        ...(sftOnePerPayment !== undefined ? { sftOnePerPayment } : {}),
       };
 
       let transactions: Transaction[];
@@ -238,12 +295,17 @@ export function useNftTransactions({
         transactions = await oox.tx.list(listParams);
       }
 
+      const actionVerb = mode === 'auction' ? 'Starting auction for' : 'Listing';
+      const priceSummary = mode === 'auction'
+        ? `starting at ${sellPrice} ${ticker}${options?.buyNowPrice ? ` (Buy Now: ${options.buyNowPrice} ${ticker})` : ''}`
+        : `for ${sellPrice} ${ticker}`;
+
       await signAndSendTransactions({
-        transactions,
+        transactions: transactions.map((tx) => Transaction.newFromPlainObject(tx.toPlainObject())),
         transactionsDisplayInfo: {
-          processingMessage: `Listing ${sellQuantity} edition(s) of ${nftToSell.name} for ${sellPrice} ${selectedPaymentToken.split('-')[0]}...`,
-          errorMessage: 'Failed to list Asset.',
-          successMessage: 'Asset listed successfully!'
+          processingMessage: `${actionVerb} ${sellQuantity} edition(s) of ${nftToSell.name} ${priceSummary}...`,
+          errorMessage: mode === 'auction' ? 'Failed to start auction.' : 'Failed to list Asset.',
+          successMessage: mode === 'auction' ? 'Auction started successfully!' : 'Asset listed successfully!'
         }
       });
 
@@ -352,7 +414,7 @@ export function useNftTransactions({
       if (transactions.length === 0) return;
 
       await signAndSendTransactions({
-        transactions,
+        transactions: transactions.map((tx) => Transaction.newFromPlainObject(tx.toPlainObject())),
         transactionsDisplayInfo: {
           processingMessage: `Listing ${bulkItems.length} asset(s) on OOX Marketplace...`,
           errorMessage: 'Failed to list assets on OOX.',
@@ -515,7 +577,7 @@ export function useNftTransactions({
       if (transactions.length === 0) return;
 
       await signAndSendTransactions({
-        transactions,
+        transactions: transactions.map((tx) => Transaction.newFromPlainObject(tx.toPlainObject())),
         transactionsDisplayInfo: {
           processingMessage: `Burning ${nftsToBurn.length} asset(s)...`,
           errorMessage: 'Failed to burn batch Assets.',
@@ -548,12 +610,119 @@ export function useNftTransactions({
     }
   };
 
+  const handleWithdrawListing = async (
+    auctionId: number,
+    assetName: string,
+    onSuccess?: () => void
+  ) => {
+    if (!walletAddress) return;
+
+    try {
+      const oox = getOOXClient(network?.chainId, OOX_CONTRACT_ADDRESS);
+      const tx = await oox.tx.cancel({
+        sender: walletAddress,
+        auctionId,
+      });
+
+      await signAndSendTransactions({
+        transactions: [Transaction.newFromPlainObject(tx.toPlainObject())],
+        transactionsDisplayInfo: {
+          processingMessage: `Withdrawing ${assetName} from OOX Marketplace...`,
+          errorMessage: 'Failed to withdraw listing.',
+          successMessage: `${assetName} withdrawn from OOX Marketplace!`,
+        },
+      });
+
+      onSuccess?.();
+    } catch (err: unknown) {
+      console.error('Failed to withdraw listing:', err);
+      const message = err instanceof Error ? err.message : 'Unable to withdraw listing.';
+      alert(`Error: ${message}`);
+    }
+  };
+
+  const handleChangeListingPrice = async (
+    params: {
+      auctionId: number;
+      assetName: string;
+      isAuction: boolean;
+      newPrice: string;
+      newBuyNowPrice?: string;
+      paymentToken: string;
+    },
+    onSuccess?: (updated: {
+      minBid: string;
+      maxBid: string | null;
+      price: string;
+      paymentToken: string;
+      paymentTokenDecimals: number;
+    }) => void
+  ) => {
+    if (!walletAddress) return;
+
+    try {
+      const tokenConfig = OOX_PAYMENT_TOKENS.find((t) => t.identifier === params.paymentToken);
+      const decimals = tokenConfig?.decimals ?? 18;
+      const ticker = tokenConfig?.ticker ?? params.paymentToken.split('-')[0];
+
+      const minBidAtomic = parseAmount(normalizePriceInput(params.newPrice), decimals);
+      if (minBidAtomic <= 0n) {
+        throw new Error(params.isAuction ? 'Starting bid must be greater than 0.' : 'New price must be greater than 0.');
+      }
+
+      let maxBidAtomic = minBidAtomic;
+      if (params.isAuction) {
+        const cleanBuyNow = params.newBuyNowPrice ? normalizePriceInput(params.newBuyNowPrice) : '';
+        if (cleanBuyNow) {
+          maxBidAtomic = parseAmount(cleanBuyNow, decimals);
+          if (maxBidAtomic <= minBidAtomic) {
+            throw new Error('Buy Now price must be strictly higher than the starting bid.');
+          }
+        } else {
+          maxBidAtomic = 0n;
+        }
+      }
+
+      const oox = getOOXClient(network?.chainId, OOX_CONTRACT_ADDRESS);
+      const tx = await oox.tx.changePrice({
+        sender: walletAddress,
+        auctionIds: [params.auctionId],
+        minBid: minBidAtomic,
+        maxBid: maxBidAtomic,
+        paymentToken: params.paymentToken,
+      });
+
+      await signAndSendTransactions({
+        transactions: [Transaction.newFromPlainObject(tx.toPlainObject())],
+        transactionsDisplayInfo: {
+          processingMessage: `Updating price of ${params.assetName} to ${params.newPrice} ${ticker}...`,
+          errorMessage: 'Failed to update listing price.',
+          successMessage: `Price updated for ${params.assetName}!`,
+        },
+      });
+
+      onSuccess?.({
+        minBid: minBidAtomic.toString(),
+        maxBid: maxBidAtomic > 0n ? maxBidAtomic.toString() : null,
+        price: (maxBidAtomic > 0n ? maxBidAtomic : minBidAtomic).toString(),
+        paymentToken: params.paymentToken,
+        paymentTokenDecimals: decimals,
+      });
+    } catch (err: unknown) {
+      console.error('Failed to change listing price:', err);
+      const message = err instanceof Error ? err.message : 'Unable to update listing price.';
+      alert(`Error: ${message}`);
+    }
+  };
+
   return {
     handleSendNft,
     handleBurnNft,
     handleSellNft,
     handleSellMultipleNfts,
     handleSendMultipleNfts,
-    handleBurnMultipleNfts
+    handleBurnMultipleNfts,
+    handleWithdrawListing,
+    handleChangeListingPrice,
   };
 }

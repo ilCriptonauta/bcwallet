@@ -142,12 +142,11 @@ export const useAccountNfts = ({
   );
 
   const [optimisticOverrides, setOptimisticOverrides] = useState<Record<string, { balance?: string; removed?: boolean }>>({});
+  const [optimisticAdded, setOptimisticAdded] = useState<NormalizedNft[]>([]);
 
   const flatData = useMemo(() => {
-    if (!data) return [];
-
-    const raw = data.flat();
-    return raw.map((nft) => {
+    const raw = data ? data.flat() : [];
+    const baseItems = raw.map((nft) => {
       const overrides = optimisticOverrides[nft.identifier];
       if (overrides?.removed) return null;
 
@@ -169,7 +168,19 @@ export const useAccountNfts = ({
           : undefined),
       };
     }).filter(Boolean) as NormalizedNft[];
-  }, [data, optimisticOverrides]);
+
+    if (optimisticAdded.length === 0) return baseItems;
+
+    const baseIds = new Set(baseItems.map((item) => item.identifier));
+    const uniqueAdded = optimisticAdded
+      .filter((item) => !baseIds.has(item.identifier) && !optimisticOverrides[item.identifier]?.removed)
+      .map((item) => {
+        const ov = optimisticOverrides[item.identifier];
+        return ov?.balance ? { ...item, balance: ov.balance } : item;
+      });
+
+    return [...uniqueAdded, ...baseItems];
+  }, [data, optimisticOverrides, optimisticAdded]);
 
   const isEmpty = data?.[0]?.length === 0;
   const isReachingEnd =
@@ -184,28 +195,48 @@ export const useAccountNfts = ({
 
   const setItems = useCallback(
     (updater: (prev: NormalizedNft[]) => NormalizedNft[]) => {
-      setOptimisticOverrides(prevOverrides => {
-        const prevNormalized = [...flatData];
-        const nextNormalized = updater(prevNormalized);
+      const prevNormalized = [...flatData];
+      const nextNormalized = updater(prevNormalized);
 
-        const nextIds = new Set(nextNormalized.map(n => n.identifier));
+      const prevIds = new Set(prevNormalized.map((n) => n.identifier));
+      const nextIds = new Set(nextNormalized.map((n) => n.identifier));
+      const addedItems = nextNormalized.filter((n) => !prevIds.has(n.identifier));
+
+      setOptimisticOverrides((prevOverrides) => {
         const newOverrides = { ...prevOverrides };
 
         for (const prev of prevNormalized) {
           if (!nextIds.has(prev.identifier)) {
             newOverrides[prev.identifier] = { removed: true };
           } else {
-            const next = nextNormalized.find(n => n.identifier === prev.identifier);
+            const next = nextNormalized.find((n) => n.identifier === prev.identifier);
             if (next && next.balance !== prev.balance) {
               newOverrides[prev.identifier] = { balance: next.balance };
             }
           }
         }
+
+        for (const added of addedItems) {
+          if (newOverrides[added.identifier]?.removed) {
+            delete newOverrides[added.identifier];
+          }
+        }
+
         return newOverrides;
       });
+
+      if (addedItems.length > 0) {
+        setOptimisticAdded((prevAdded) => {
+          const existingIds = new Set(prevAdded.map((n) => n.identifier));
+          const fresh = addedItems.filter((n) => !existingIds.has(n.identifier));
+          return [...fresh, ...prevAdded];
+        });
+      }
     },
     [flatData]
   );
+
+  const refetch = useCallback(() => mutate(), [mutate]);
 
   const reset = useCallback(() => {
     setSize(1);
@@ -219,8 +250,9 @@ export const useAccountNfts = ({
       hasMore: !isReachingEnd,
       loadMore,
       reset,
+      refetch,
       setItems
     }),
-    [flatData, isLoading, isRefreshing, error, isReachingEnd, loadMore, reset, setItems]
+    [flatData, isLoading, isRefreshing, error, isReachingEnd, loadMore, reset, refetch, setItems]
   );
 };

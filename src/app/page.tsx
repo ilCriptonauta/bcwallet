@@ -9,13 +9,12 @@ import Splash from '@/components/Splash';
 import TabSystem from '@/components/TabSystem';
 import ToolsPage from '@/components/ToolsPage';
 import LicensePage from '@/components/LicensePage';
-import VaultPage from '@/components/VaultPage';
 import { useRouter } from 'next/navigation';
 import { RouteNamesEnum } from '@/localConstants';
 import { useGetIsLoggedIn, useGetAccountInfo, useGetNetworkConfig } from '@/lib';
 import axios from 'axios';
 
-type Page = 'home' | 'tools' | 'license' | 'vault';
+type Page = 'home' | 'tools' | 'license';
 
 export default function Home() {
   const [isDarkMode, setIsDarkMode] = useState(true);
@@ -39,7 +38,9 @@ export default function Home() {
   const router = useRouter();
   const [isPro, setIsPro] = useState(false);
   const searchParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-  const [currentPage, setCurrentPage] = useState<Page>((searchParams.get('tab') as Page) || 'home');
+  const rawTab = searchParams.get('tab');
+  const initialPage: Page = rawTab === 'tools' || rawTab === 'license' ? rawTab : 'home';
+  const [currentPage, setCurrentPage] = useState<Page>(initialPage);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -116,10 +117,6 @@ export default function Home() {
         ) : currentPage === 'tools' ? (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
             <ToolsPage isFullVersion={isPro} />
-          </div>
-        ) : currentPage === 'vault' ? (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <VaultPage isFullVersion={isPro} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 flex justify-center">

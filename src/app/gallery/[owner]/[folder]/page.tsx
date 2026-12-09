@@ -5,7 +5,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import GalleryCarousel, { type GalleryNft } from '@/components/GalleryCarousel';
 import { NftMedia } from '@/components/NftMedia';
-import { GlassTabs } from '@/components/liquid-glass';
+import { GlassTabs, GlassCard } from '@/components/liquid-glass';
 import { Folder, ExternalLink, Loader2, X, Share2, Zap, Copy, Check, LayoutGrid, Square } from 'lucide-react';
 import { use } from 'react';
 
@@ -373,13 +373,15 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
         <div className="fixed inset-0 z-[300] flex items-end md:items-center justify-center p-0 md:p-10" style={{ touchAction: 'none' }}>
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-black/90 backdrop-blur-2xl animate-in fade-in duration-300"
+            className="absolute inset-0 bg-black/80 backdrop-blur-2xl animate-in fade-in duration-300"
             onClick={() => setSelectedNft(null)}
           />
 
-          {/* Modal Container */}
-          <div
-            className="relative w-full max-w-4xl bg-[#121212] rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-[0_0_80px_rgba(249,115,22,0.1)] overflow-hidden border-t md:border border-white/10 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[92dvh] md:h-[75vh] max-h-[100dvh]"
+          {/* Modal Container (Liquid Glass) */}
+          <GlassCard
+            blur={14}
+            tint={0.86}
+            className="relative w-full max-w-4xl rounded-t-[2.5rem] md:rounded-[2.5rem] overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[92dvh] md:h-[75vh] max-h-[100dvh]"
             style={{ touchAction: 'auto' }}
           >
             {/* Mobile Drag Indicator */}
@@ -543,7 +545,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
                 </div>
               </div>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
     </div>

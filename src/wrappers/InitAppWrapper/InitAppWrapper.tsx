@@ -5,31 +5,56 @@ import { PropsWithChildren, useEffect, useState } from 'react';
 
 let isInitializing = false;
 
+type BcwWindow = Window & {
+  __bcwOriginalConsoleError?: typeof console.error;
+};
+
 if (typeof window !== 'undefined') {
-  // Suppress empty object {} console errors often thrown by WalletConnect/xPortal/sdk-dapp
-  const originalConsoleError = console.error;
+  const win = window as BcwWindow;
+  if (!win.__bcwOriginalConsoleError) {
+    win.__bcwOriginalConsoleError = console.error.bind(console);
+  }
+  const originalConsoleError = win.__bcwOriginalConsoleError;
+
+  // Suppress empty object {} and raw Event console errors thrown by WalletConnect/xPortal/sdk-dapp
   console.error = (...args: unknown[]) => {
+    const isFormatToken = (val: unknown): boolean =>
+      typeof val === 'string' && /^%[sdifocO]$/.test(val.trim());
+
     const isEmptyErrorArg = (val: unknown): boolean => {
       if (val === undefined || val === null) return true;
       if (typeof val === 'string') {
         const trimmed = val.trim();
-        return trimmed === '' || trimmed === '{}';
+        return trimmed === '' || trimmed === '{}' || isFormatToken(trimmed);
       }
       if (typeof val !== 'object') return false;
+      if (typeof Event !== 'undefined' && val instanceof Event) return true;
       if (val instanceof Error) {
         return !val.message || val.message.trim() === '' || val.message.trim() === '{}';
       }
       if (Object.keys(val).length === 0) return true;
       try {
-        if (JSON.stringify(val) === '{}') return true;
+        const serialized = JSON.stringify(val);
+        if (
+          serialized === '{}' ||
+          serialized === '[]' ||
+          serialized === 'null' ||
+          serialized === '{"isTrusted":true}' ||
+          serialized === '{"isTrusted":false}'
+        ) {
+          return true;
+        }
       } catch {
-        // Ignore circular references
+        const maybeMsg = (val as { message?: unknown }).message;
+        if (typeof maybeMsg !== 'string' || maybeMsg.trim() === '' || maybeMsg.trim() === '{}') {
+          return true;
+        }
       }
       return false;
     };
 
     if (args.length === 0 || args.every(isEmptyErrorArg)) {
-      return; // Suppress empty object logging
+      return; // Suppress empty object / raw Event logging
     }
 
     originalConsoleError(...args);

@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Heart, Settings, Zap } from 'lucide-react';
 import { NftMedia } from './NftMedia';
 import type { NormalizedNft } from '@/helpers';
+import { useProgressiveRender } from '@/hooks/useProgressiveRender';
 
 export interface GalleryGridProps {
   items: NormalizedNft[];
   isLargeGrid: boolean;
   selectedNfts: NormalizedNft[];
-  firebaseFavorites: any[];
+  firebaseFavorites: { identifier: string }[];
   openMenuId: number | null;
   handleNftClick: (index: number, nft: NormalizedNft) => void;
   startLongPress: (nft: NormalizedNft, e?: React.TouchEvent | React.MouseEvent) => void;
@@ -18,7 +19,7 @@ export interface GalleryGridProps {
   renderContextMenu: (i: number, nft: NormalizedNft) => React.ReactNode;
 }
 
-export const GalleryGrid: React.FC<GalleryGridProps> = ({
+export const GalleryGrid: React.FC<GalleryGridProps> = memo(({
   items,
   isLargeGrid,
   selectedNfts,
@@ -32,10 +33,27 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
   toggleMenu,
   renderContextMenu,
 }) => {
+  const selectedSet = useMemo(() => new Set(selectedNfts.map((n) => n.identifier)), [selectedNfts]);
+  const favoriteSet = useMemo(() => new Set(firebaseFavorites.map((f) => f.identifier)), [firebaseFavorites]);
+
+  const { visibleCount, hasMore, sentinelRef } = useProgressiveRender({
+    totalCount: items.length,
+    initialCount: 48,
+    step: 48,
+    resetKey: `${items.length}:${items[0]?.identifier || ''}`,
+  });
+
+  const visibleItems = items.slice(0, visibleCount);
+
   return (
+    <>
     <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
-      {items.map((nft, i) => {
+      {visibleItems.map((nft, i) => {
         const imageUrl = nft.imageUrl || `https://picsum.photos/seed/${nft.identifier}/400/400`;
+        const isSelected = selectedSet.has(nft.identifier);
+        const isFav = favoriteSet.has(nft.identifier);
+        const isMenuOpen = openMenuId === i;
+
         return (
           <div
             key={nft.identifier}
@@ -46,15 +64,15 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
             onTouchStart={(e) => startLongPress(nft, e)}
             onTouchMove={handleTouchMove}
             onTouchEnd={clearLongPress}
-            className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+            className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
           >
             <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
-              {selectedNfts.some(n => n.identifier === nft.identifier) && (
+              {isSelected && (
                 <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                   <Zap className="w-3 h-3 text-white fill-current" />
                 </div>
               )}
-              {nft.type === 'SFT' && parseInt(nft.balance || '1') > 1 && (
+              {nft.type === 'SFT' && parseInt(nft.balance || '1', 10) > 1 && (
                 <div className="absolute top-3 right-3 z-30 bg-orange-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                   {nft.balance} Assets
                 </div>
@@ -68,12 +86,22 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
                 loading="lazy"
               />
 
-              <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+              <div
+                className="absolute top-3 left-3 z-30 flex items-center gap-2"
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              >
                 <button
+                  type="button"
                   onClick={(e) => toggleFavorite(e, nft)}
-                  className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
+                  className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border shadow-lg transition-all active:scale-95 ${
+                    isFav
+                      ? 'bg-orange-500 border-orange-400/50 text-white shadow-orange-500/25'
+                      : 'bg-white/75 dark:bg-black/45 border-white/50 dark:border-white/15 text-gray-800 dark:text-white hover:bg-white/90 dark:hover:bg-black/60'
+                  }`}
+                  aria-label="Toggle favorite"
                 >
-                  <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
+                  <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
                 </button>
               </div>
             </div>
@@ -86,12 +114,22 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
                   {nft.collectionName}
                 </p>
               </div>
-              <div className="relative shrink-0">
+              <div
+                className="relative shrink-0"
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              >
                 <button
+                  type="button"
                   onClick={(e) => toggleMenu(e, i)}
-                  className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
+                  className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border transition-all active:scale-95 ${
+                    isMenuOpen
+                      ? 'bg-orange-500 border-orange-500 text-white shadow-lg shadow-orange-500/25'
+                      : 'bg-gray-100/90 dark:bg-white/10 border-gray-200/90 dark:border-white/15 text-gray-600 dark:text-gray-300 hover:text-orange-500 hover:border-orange-500/40'
+                  }`}
+                  aria-label="NFT actions"
                 >
-                  <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
+                  <Settings className={`w-4 h-4 transition-transform duration-500 ${isMenuOpen ? 'rotate-180' : 'group-hover:rotate-45'}`} />
                 </button>
                 {renderContextMenu(i, nft)}
               </div>
@@ -100,5 +138,9 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
         );
       })}
     </div>
+    {hasMore && <div ref={sentinelRef} className="h-8 w-full" aria-hidden="true" />}
+    </>
   );
-};
+});
+
+GalleryGrid.displayName = 'GalleryGrid';

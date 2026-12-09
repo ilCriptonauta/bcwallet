@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAccountNfts } from '@/helpers';
 import { useFirebaseFolders } from '@/hooks/useFirebaseFolders';
+import { GlassCard } from '@/components/liquid-glass';
 
 interface ToolsPageProps {
   isFullVersion: boolean;
@@ -661,11 +662,11 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
 
   return (
     <div className="py-10 max-w-5xl mx-auto">
-      {/* Mint Success Modal */}
+      {/* Mint Success Modal (Liquid Glass) */}
       {mintSuccessData && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setMintSuccessData(null)}></div>
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#1a1a1a] rounded-[2.5rem] shadow-2xl border dark:border-white/10 p-10 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setMintSuccessData(null)}></div>
+          <GlassCard blur={14} tint={0.84} className="relative w-full max-w-lg rounded-[2.5rem] p-10 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mb-6">
               <Check className="w-10 h-10 text-green-500" />
             </div>
@@ -692,7 +693,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 Close
               </button>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
 
@@ -844,11 +845,11 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
         </div>
       )}
 
-      {/* SEPARATE MODAL FOR COLLECTION DETAILS */}
+      {/* SEPARATE MODAL FOR COLLECTION DETAILS (Liquid Glass) */}
       {modalType === 'collection_details' && (
         <div className="fixed inset-0 z-[200] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={handleCloseModal}></div>
-          <div className="relative w-full max-w-4xl bg-white dark:bg-[#121212] rounded-t-[2.5rem] md:rounded-t-[3rem] shadow-[0_-20px_50px_rgba(0,0,0,0.3)] min-h-[50vh] animate-in slide-in-from-bottom-full duration-300 max-h-[92vh] flex flex-col pt-8 px-6 md:px-10 pb-10">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-4xl rounded-t-[2.5rem] md:rounded-t-[3rem] min-h-[50vh] animate-in slide-in-from-bottom-full duration-300 max-h-[92vh] flex flex-col pt-8 px-6 md:px-10 pb-10">
 
             <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full z-50 pointer-events-none md:hidden"></div>
 
@@ -953,14 +954,14 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 )}
               </div>
             </div>
-          </div>
+          </GlassCard>
         </div>
       )}
 
       {(modalType === 'collection' || modalType === 'asset') && (
         <div className="fixed inset-0 z-[200] flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={handleCloseModal}></div>
-          <div className="relative w-full max-w-2xl bg-white dark:bg-zinc-900 rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-[0_-20px_50px_rgba(0,0,0,0.4)] md:shadow-2xl border-t dark:border-white/10 md:border p-8 md:p-10 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[92vh] overflow-y-auto custom-scrollbar">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={handleCloseModal}></div>
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-2xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-8 md:p-10 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[92vh] overflow-y-auto custom-scrollbar">
             {modalType === 'asset' && (assetForm.name || assetForm.mediaUrl || imagePreview) && (
               <button
                 onClick={clearAssetDraft}
@@ -1466,18 +1467,18 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 )}
               </div>
             )}
-          </div>
+          </GlassCard>
         </div>
       )}
 
-      {/* ─── Set Role Modal ─── */}
+      {/* ─── Set Role Modal (Liquid Glass) ─── */}
       {showSetRoleModal && (
         <div className="fixed inset-0 z-[200] flex items-end md:items-center justify-center p-0 md:p-4">
           <div
-            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            className="absolute inset-0 bg-black/70 backdrop-blur-md"
             onClick={() => setShowSetRoleModal(false)}
           />
-          <div className="relative w-full max-w-lg bg-white dark:bg-zinc-900 rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-[0_-20px_50px_rgba(0,0,0,0.4)] md:shadow-2xl border-t dark:border-white/10 md:border p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[85vh] overflow-y-auto custom-scrollbar">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[85vh] overflow-y-auto custom-scrollbar">
             <button
               onClick={() => setShowSetRoleModal(false)}
               className="absolute top-6 right-6 text-slate-400 hover:text-brand-orange transition-colors z-20"
@@ -1583,7 +1584,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 })}
               </div>
             )}
-          </div>
+          </GlassCard>
         </div>
       )}
     </div>

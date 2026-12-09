@@ -1,14 +1,14 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
 import BigNumber from 'bignumber.js';
 import {
   X, Folder, Plus, LayoutDashboard, Search,
   DollarSign, Send, Flame, Download, Heart, Settings,
   Zap, ArrowLeft, Lock, Trash2, Share2, Square, LayoutGrid,
   TrendingUp, TrendingDown, Clock, Users, User,
-  Copy, Check, ExternalLink, Filter, CheckSquare
+  Copy, Check, ExternalLink, Filter, CheckSquare, Tag, RotateCcw, Gavel, RefreshCw
 } from 'lucide-react';
 import { useGetAccountInfo, useGetNetworkConfig } from '@/lib';
 import { useAccountNfts, type NormalizedNft } from '@/helpers';
@@ -18,6 +18,7 @@ import { GalleryGrid } from './GalleryGrid';
 import { NftCardSkeleton } from './NftCardSkeleton';
 import { BurnModal } from './modals/BurnModal';
 import { SellModal } from './modals/SellModal';
+import { ChangePriceModal } from './modals/ChangePriceModal';
 import { MultiSellModal } from './modals/MultiSellModal';
 import { MultiSendModal } from './modals/MultiSendModal';
 import { MultiBurnModal } from './modals/MultiBurnModal';
@@ -41,7 +42,12 @@ import {
 } from './tab/types';
 import { NftActivityHistory } from './tab/NftActivityHistory';
 import { MultiSelectFloatingBar } from './tab/MultiSelectFloatingBar';
+import { ListedGrid } from './tab/ListedGrid';
+import { NftDetailModal } from './tab/NftDetailModal';
 import { GlassTabs, GlassButton, GlassCard } from '@/components/liquid-glass';
+import { fetchOOXPaymentTokens, formatAmount, type OOXPaymentToken, type SellListingOptions } from '@/lib/oox';
+import { useOoxListings, type OoxListedItem } from '@/hooks/useOoxListings';
+import { useProgressiveRender } from '@/hooks/useProgressiveRender';
 
 
 const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
@@ -49,6 +55,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('Collectibles');
 
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -96,7 +103,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     reconcileOwnedNfts: fbReconcileOwnedNfts
   } = useFirebaseFolders(walletAddress);
 
-  const [filterType, setFilterType] = useState<'ALL' | 'NFT' | 'SFT'>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | 'NFT' | 'SFT' | 'LISTED'>('ALL');
+  const selectedNftIds = useMemo(() => new Set(selectedNfts.map((n) => n.identifier)), [selectedNfts]);
+  const favoriteNftIds = useMemo(() => new Set(firebaseFavorites.map((f) => f.identifier)), [firebaseFavorites]);
+  const favoriteCollectionIds = useMemo(() => new Set(firebaseFavoriteCollections), [firebaseFavoriteCollections]);
   const [sortBy, setSortBy] = useState<'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR'>('DEFAULT');
   const [selectedCollectionFilter, setSelectedCollectionFilter] = useState<string | null>(null);
   const [toastNotice, setToastNotice] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -115,6 +125,13 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     collection: selectedCollectionFilter || undefined,
     enabled: isMainTabActive,
     pageSize: 100
+  });
+
+  const progressiveGrid = useProgressiveRender({
+    totalCount: Math.max(nftsQuery.items.length, firebaseFavorites.length),
+    initialCount: 48,
+    step: 48,
+    resetKey: `${viewMode}:${activeTab}:${activeCollectionId || ''}:${filterType}:${deferredSearchQuery}:${selectedCollectionFilter || ''}`,
   });
 
   // Automatically load all pages when viewing Collections or a specific collection so no items are missed
@@ -142,19 +159,41 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     }
   }, [walletAddress, selectedCollectionFilter, nftsQuery.isLoading, nftsQuery.hasMore, nftsQuery.error, nftsQuery.items, fbReconcileOwnedNfts]);
 
+  const [ooxPaymentTokens, setOoxPaymentTokens] = useState<OOXPaymentToken[]>(OOX_PAYMENT_TOKENS);
+
+  useEffect(() => {
+    let active = true;
+    fetchOOXPaymentTokens(network?.chainId).then((tokens) => {
+      if (active && tokens.length > 0) {
+        setOoxPaymentTokens(tokens);
+      }
+    });
+    return () => { active = false; };
+  }, [network?.chainId]);
+
   const { 
     handleSendNft: _handleSendNft, 
     handleBurnNft: _handleBurnNft, 
     handleSellNft: _handleSellNft,
     handleSellMultipleNfts: _handleSellMultipleNfts,
     handleSendMultipleNfts: _handleSendMultipleNfts,
-    handleBurnMultipleNfts: _handleBurnMultipleNfts
+    handleBurnMultipleNfts: _handleBurnMultipleNfts,
+    handleWithdrawListing: _handleWithdrawListing,
+    handleChangeListingPrice: _handleChangeListingPrice,
   } = useNftTransactions({
     walletAddress,
     network,
     setItems: nftsQuery.setItems,
-    OOX_PAYMENT_TOKENS,
+    OOX_PAYMENT_TOKENS: ooxPaymentTokens,
     OOX_CONTRACT_ADDRESS,
+  });
+
+  const ooxListings = useOoxListings({
+    walletAddress,
+    chainId: network?.chainId,
+    apiAddress: network?.apiAddress,
+    marketplaceContract: OOX_CONTRACT_ADDRESS,
+    enabled: filterType === 'LISTED' && viewMode === 'Collectibles',
   });
 
   const portfolio = usePortfolioTracker(nftsQuery.items, walletAddress);
@@ -207,6 +246,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const [nftToSend, setNftToSend] = useState<NormalizedNft | null>(null);
   const [isSellModalOpen, setIsSellModalOpen] = useState(false);
+  const [isChangePriceModalOpen, setIsChangePriceModalOpen] = useState(false);
+  const [listingToChangePrice, setListingToChangePrice] = useState<OoxListedItem | null>(null);
+  const [openListedMenuId, setOpenListedMenuId] = useState<number | null>(null);
   const [isMultiSellModalOpen, setIsMultiSellModalOpen] = useState(false);
   const [isMultiSendModalOpen, setIsMultiSendModalOpen] = useState(false);
   const [isMultiBurnModalOpen, setIsMultiBurnModalOpen] = useState(false);
@@ -272,7 +314,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   // No longer needed: local localStorage effects removed since we use Firebase real-time sync.
 
   // Lock body scroll when any modal is open (prevents iOS scroll-through)
-  const isAnyModalOpen = !!(selectedItem || isSendModalOpen || isSellModalOpen || isBurnModalOpen || isMoveModalOpen || isCreateModalOpen || isShareModalOpen || isRemoveConfirmationOpen || isMultiSellModalOpen || isMultiSendModalOpen || isMultiBurnModalOpen);
+  const isAnyModalOpen = !!(selectedItem || isSendModalOpen || isSellModalOpen || isChangePriceModalOpen || isBurnModalOpen || isMoveModalOpen || isCreateModalOpen || isShareModalOpen || isRemoveConfirmationOpen || isMultiSellModalOpen || isMultiSendModalOpen || isMultiBurnModalOpen);
   useEffect(() => {
     if (isAnyModalOpen) {
       const scrollY = window.scrollY;
@@ -414,12 +456,54 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     setOpenMenuId(null);
   };
 
-  const handleSellNft = () => {
+  const handleWithdrawSuccess = useCallback((listing: OoxListedItem) => {
+    ooxListings.removeListingOptimistic(listing.auctionId);
+
+    const withdrawnQty = Math.max(1, parseInt(listing.quantity || '1', 10) || 1);
+    nftsQuery.setItems((prev) => {
+      const existing = prev.find((n) => n.identifier === listing.identifier);
+      if (existing) {
+        const currentBalance = parseInt(existing.balance || '1', 10) || 1;
+        return prev.map((n) =>
+          n.identifier === listing.identifier
+            ? { ...n, balance: String(currentBalance + withdrawnQty) }
+            : n
+        );
+      }
+
+      const restoredNft: NormalizedNft = {
+        identifier: listing.identifier,
+        name: listing.displayName,
+        collection: listing.collection,
+        collectionName: listing.collectionName,
+        imageUrl: listing.imageUrl,
+        originalImageUrl: listing.originalImageUrl || listing.imageUrl,
+        thumbnailUrl: listing.thumbnailUrl || null,
+        type: listing.assetType,
+        balance: String(withdrawnQty),
+        mimeType: listing.mimeType,
+        metadata: {
+          ...(listing.description ? { description: listing.description } : {}),
+          ...(listing.attributes ? { attributes: listing.attributes } : {}),
+        },
+      };
+      return [restoredNft, ...prev];
+    });
+
+    showToast(`${listing.displayName} withdrawn & returned to your wallet!`, 'success');
+
+    // Sync with MultiversX API once the block finalizes
+    setTimeout(() => {
+      void nftsQuery.refetch();
+    }, 7000);
+  }, [ooxListings, nftsQuery]);
+
+  const handleSellNft = (options?: SellListingOptions) => {
     if (!nftToSell || !sellPrice) return;
     return _handleSellNft(nftToSell, sellPrice, sellQuantity, selectedPaymentToken, () => {
       setIsSellModalOpen(false);
       setNftToSell(null);
-    });
+    }, options);
   };
 
   const handleMoveMultipleNfts = async (targetFolderId: string | number) => {
@@ -534,6 +618,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const listedMenuRef = useRef<HTMLDivElement>(null);
   const folderMenuRef = useRef<HTMLDivElement>(null);
 
   // Tab sliding indicator
@@ -584,6 +669,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpenMenuId(null);
+      if (listedMenuRef.current && !listedMenuRef.current.contains(event.target as Node)) setOpenListedMenuId(null);
       if (folderMenuRef.current && !folderMenuRef.current.contains(event.target as Node)) setOpenFolderMenuId(null);
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setIsSearchExpanded((prev) => (searchQuery.trim() === '' ? false : prev));
@@ -617,70 +703,82 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     const contentJSX = (
       <>
         {/* Mobile Backdrop */}
-        <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} />
-        <div ref={menuRef} onClick={(e) => e.stopPropagation()} className="fixed md:absolute bottom-0 md:bottom-12 left-0 right-0 md:left-auto md:-right-2 z-[70] w-full md:w-44 bg-white dark:bg-[#252525] rounded-t-[2rem] md:rounded-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl border-t md:border border-gray-100 dark:border-white/10 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5 animate-in slide-in-from-bottom-full md:slide-in-from-bottom-2 md:zoom-in-95 duration-300">
-          <div className="w-12 h-1.5 bg-gray-200 dark:bg-white/10 rounded-full mx-auto mb-6 md:hidden" />
-          <button onClick={(e) => openSellModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all">
-            <div className="flex items-center gap-4 md:gap-2"><DollarSign className="w-5 h-5 md:w-4 md:h-4 text-green-500" /><span>List on OOX</span></div>
-          </button>
-          <button onClick={(e) => openSendModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all">
-            <div className="flex items-center gap-4 md:gap-2"><Send className="w-5 h-5 md:w-4 md:h-4 text-blue-500" /><span>Send</span></div>
-          </button>
-          <button onClick={(e) => openMoveModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all">
-            <div className="flex items-center gap-4 md:gap-2"><Folder className="w-5 h-5 md:w-4 md:h-4 text-orange-500" /><span>Move to Folder</span></div>
-          </button>
-          <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenMenuId(null);
-              if (!hasProAccess) {
-                showToast('This feature is only for PRO users. Get a Bacon PASS license to unlock it!', 'error');
-                return;
-              }
-              const avatarUrl = nft.originalImageUrl || nft.imageUrl;
-              fbUpdatePreferences({ avatarUrl });
-              showToast('Avatar successfully updated!', 'success');
-            }} 
-            className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all"
+        <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} />
+        <div
+          ref={menuRef}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          className="fixed md:absolute bottom-0 md:bottom-12 left-0 right-0 md:left-auto md:-right-2 z-[70] w-full md:w-48 animate-in slide-in-from-bottom-full md:slide-in-from-bottom-2 md:zoom-in-95 duration-300"
+        >
+          <GlassCard
+            blur={12}
+            tint={0.8}
+            className="w-full rounded-t-[2rem] md:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5"
           >
-            <div className="flex items-center gap-4 md:gap-2">
-              {hasProAccess ? <User className="w-5 h-5 md:w-4 md:h-4 text-purple-500" /> : <Lock className="w-5 h-5 md:w-4 md:h-4 text-gray-400" />}
-              <span className={!hasProAccess ? "text-gray-400" : ""}>{hasProAccess ? "Set as Avatar" : "Pro Feature: Avatar"}</span>
-            </div>
-          </button>
-          {viewMode === 'Management' && activeFolder && activeFolder.id !== 'favorites' && (
-            <button
+            <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+            <button onClick={(e) => openSellModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
+              <div className="flex items-center gap-4 md:gap-2"><DollarSign className="w-5 h-5 md:w-4 md:h-4 text-green-500" /><span>List on OOX</span></div>
+            </button>
+            <button onClick={(e) => openSendModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
+              <div className="flex items-center gap-4 md:gap-2"><Send className="w-5 h-5 md:w-4 md:h-4 text-blue-500" /><span>Send</span></div>
+            </button>
+            <button onClick={(e) => openMoveModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
+              <div className="flex items-center gap-4 md:gap-2"><Folder className="w-5 h-5 md:w-4 md:h-4 text-orange-500" /><span>Move to Folder</span></div>
+            </button>
+            <button 
               onClick={(e) => {
                 e.stopPropagation();
                 setOpenMenuId(null);
-                void fbSetFolderCover(activeFolder.id.toString(), nft.identifier);
-                showToast('Folder cover updated!', 'success');
-              }}
-              className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all"
+                if (!hasProAccess) {
+                  showToast('This feature is only for PRO users. Get a Bacon PASS license to unlock it!', 'error');
+                  return;
+                }
+                const avatarUrl = nft.originalImageUrl || nft.imageUrl;
+                fbUpdatePreferences({ avatarUrl });
+                showToast('Avatar successfully updated!', 'success');
+              }} 
+              className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
             >
               <div className="flex items-center gap-4 md:gap-2">
-                <Square className="w-5 h-5 md:w-4 md:h-4 text-amber-500" />
-                <span>Set as Folder Cover</span>
+                {hasProAccess ? <User className="w-5 h-5 md:w-4 md:h-4 text-purple-500" /> : <Lock className="w-5 h-5 md:w-4 md:h-4 text-gray-400" />}
+                <span className={!hasProAccess ? "text-gray-400" : ""}>{hasProAccess ? "Set as Avatar" : "Pro Feature: Avatar"}</span>
               </div>
             </button>
-          )}
-          <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenMenuId(null);
-              toggleSelection(nft);
-            }} 
-            className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all"
-          >
-            <div className="flex items-center gap-4 md:gap-2">
-              <CheckSquare className="w-5 h-5 md:w-4 md:h-4 text-orange-500" />
-              <span>{selectedNfts.some(n => n.identifier === nft.identifier) ? 'Deselect' : 'Select'}</span>
-            </div>
-          </button>
-          <div className="h-[1px] bg-gray-100 dark:bg-white/5 my-2 md:my-1" />
-          <button onClick={(e) => openBurnModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 active:scale-95 transition-all">
-            <div className="flex items-center gap-4 md:gap-2"><Flame className="w-5 h-5 md:w-4 md:h-4" /><span>Burn</span></div>
-          </button>
+            {viewMode === 'Management' && activeFolder && activeFolder.id !== 'favorites' && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenMenuId(null);
+                  void fbSetFolderCover(activeFolder.id.toString(), nft.identifier);
+                  showToast('Folder cover updated!', 'success');
+                }}
+                className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
+              >
+                <div className="flex items-center gap-4 md:gap-2">
+                  <Square className="w-5 h-5 md:w-4 md:h-4 text-amber-500" />
+                  <span>Set as Folder Cover</span>
+                </div>
+              </button>
+            )}
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpenMenuId(null);
+                toggleSelection(nft);
+              }} 
+              className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
+            >
+              <div className="flex items-center gap-4 md:gap-2">
+                <CheckSquare className="w-5 h-5 md:w-4 md:h-4 text-orange-500" />
+                <span>{selectedNftIds.has(nft.identifier) ? 'Deselect' : 'Select'}</span>
+              </div>
+            </button>
+            <div className="h-[1px] bg-black/10 dark:bg-white/10 my-2 md:my-1" />
+            <button onClick={(e) => openBurnModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-red-500 hover:bg-red-500/10 active:scale-95 transition-all">
+              <div className="flex items-center gap-4 md:gap-2"><Flame className="w-5 h-5 md:w-4 md:h-4" /><span>Burn</span></div>
+            </button>
+          </GlassCard>
         </div>
       </>
     );
@@ -689,6 +787,72 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     }
     return contentJSX;
   };
+
+  const renderCardOverlayActions = (nft: NormalizedNft) => {
+    const isFav = favoriteNftIds.has(nft.identifier);
+    const isSelected = selectedNftIds.has(nft.identifier);
+    const showSelect = isSelected || isSelectionMode || selectedNfts.length > 0;
+    return (
+      <div
+        className="absolute top-3 left-3 z-30 flex items-center gap-2"
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={(e) => toggleFavorite(e, nft)}
+          className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border shadow-lg transition-all active:scale-95 ${
+            isFav
+              ? 'bg-orange-500 border-orange-400/50 text-white shadow-orange-500/25'
+              : 'bg-white/75 dark:bg-black/45 border-white/50 dark:border-white/15 text-gray-800 dark:text-white hover:bg-white/90 dark:hover:bg-black/60'
+          }`}
+          aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSelection(nft);
+          }}
+          className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border shadow-lg transition-all duration-200 active:scale-95 ${
+            isSelected
+              ? 'bg-orange-500 border-orange-400/50 text-white opacity-100'
+              : showSelect
+              ? 'bg-white/75 dark:bg-black/45 border-white/50 dark:border-white/15 text-gray-800 dark:text-white opacity-100'
+              : 'bg-white/75 dark:bg-black/45 border-white/50 dark:border-white/15 text-gray-800 dark:text-white opacity-0 group-hover:opacity-100'
+          }`}
+          title={isSelected ? 'Deselect' : 'Select'}
+          aria-label={isSelected ? 'Deselect' : 'Select'}
+        >
+          <CheckSquare className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  };
+
+  const renderCardGearButton = (i: number, nft: NormalizedNft) => (
+    <div
+      className="relative shrink-0"
+      onMouseDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={(e) => toggleMenu(e, i)}
+        className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border transition-all active:scale-95 ${
+          openMenuId === i
+            ? 'bg-orange-500 border-orange-500 text-white shadow-lg shadow-orange-500/25'
+            : 'bg-gray-100/90 dark:bg-white/10 border-gray-200/90 dark:border-white/15 text-gray-600 dark:text-gray-300 hover:text-orange-500 hover:border-orange-500/40'
+        }`}
+        aria-label="NFT actions"
+      >
+        <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
+      </button>
+      {renderContextMenu(i, nft)}
+    </div>
+  );
 
   const hasProAccess = useMemo(() => {
     return firebaseIsPro || isFullVersion || nftsQuery.items.some(nft => nft.collection === 'BCNPASS-40e72d');
@@ -843,6 +1007,59 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
 
   const renderCollectibles = () => {
+    if (filterType === 'LISTED') {
+      return (
+        <ListedGrid
+          listings={ooxListings.listings}
+          isLoading={ooxListings.isLoading}
+          error={ooxListings.error}
+          searchQuery={deferredSearchQuery}
+          selectedCollectionFilter={selectedCollectionFilter}
+          isLargeGrid={isLargeGrid}
+          openListedMenuId={openListedMenuId}
+          listedMenuRef={listedMenuRef}
+          onToggleMenu={(id) => {
+            haptics.trigger('selection');
+            setOpenListedMenuId(id);
+          }}
+          onRefresh={() => {
+            haptics.trigger('selection');
+            void ooxListings.refetch();
+          }}
+          onSelectListing={(listing) => {
+            haptics.trigger('selection');
+            setOpenListedMenuId(null);
+            setSelectedItem({
+              id: listing.auctionId,
+              tab: 'Listed',
+              imageUrl: listing.imageUrl,
+              originalImageUrl: listing.originalImageUrl,
+              thumbnailUrl: listing.thumbnailUrl || null,
+              mimeType: listing.mimeType,
+              identifier: listing.identifier,
+              collection: listing.collection,
+              name: listing.displayName,
+              attributes: listing.attributes,
+              description: listing.description,
+              tags: listing.tags,
+              type: listing.assetType,
+              balance: listing.quantity,
+              ooxListing: listing,
+            });
+          }}
+          onChangePrice={(listing) => {
+            setListingToChangePrice(listing);
+            setIsChangePriceModalOpen(true);
+          }}
+          onWithdraw={(listing) => {
+            void _handleWithdrawListing(listing.auctionId, listing.displayName, () => {
+              handleWithdrawSuccess(listing);
+            });
+          }}
+        />
+      );
+    }
+
     if (nftsQuery.isLoading && nftsQuery.items.length === 0) {
       return (
         <div className="py-6 space-y-6 animate-in fade-in duration-500">
@@ -851,9 +1068,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       );
     }
 
-    const searchLower = searchQuery.toLowerCase();
+    const searchLower = deferredSearchQuery.toLowerCase();
     const allItems = nftsQuery.items.filter(item => {
-      const matchesSearch = !searchQuery ||
+      const matchesSearch = !deferredSearchQuery ||
         (item.name && item.name.toLowerCase().includes(searchLower)) ||
         (item.collection && item.collection.toLowerCase().includes(searchLower));
 
@@ -895,8 +1112,8 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     }
 
     displayFolders.sort((a, b) => {
-      const aFav = firebaseFavoriteCollections.includes(a.id);
-      const bFav = firebaseFavoriteCollections.includes(b.id);
+      const aFav = favoriteCollectionIds.has(a.id);
+      const bFav = favoriteCollectionIds.has(b.id);
       if (aFav !== bFav) {
         return aFav ? -1 : 1;
       }
@@ -915,7 +1132,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       const collectionItems = collectionsMap.get(activeCollectionId) || [];
       const allCollectionSelected =
         collectionItems.length > 0 &&
-        collectionItems.every((item) => selectedNfts.some((s) => s.identifier === item.identifier));
+        collectionItems.every((item) => selectedNftIds.has(item.identifier));
 
       const handleToggleSelectAllCollection = () => {
         if (collectionItems.length === 0) return;
@@ -1053,7 +1270,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           )}
 
           <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
-            {collectionItems.map((nft, i) => (
+            {collectionItems.slice(0, progressiveGrid.visibleCount).map((nft, i) => (
               <div
                 key={nft.identifier}
                 onClick={() => handleNftClick(i, nft)}
@@ -1063,10 +1280,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 onTouchStart={(e) => startLongPress(nft, e)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={clearLongPress}
-                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
               >
                 <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
-                  {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                  {selectedNftIds.has(nft.identifier) && (
                     <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                       <Zap className="w-3 h-3 text-white fill-current" />
                     </div>
@@ -1077,30 +1294,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10" />
-                  <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                    <button
-                      onClick={(e) => toggleFavorite(e, nft)}
-                      className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
-                    >
-                      <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSelection(nft);
-                      }}
-                      className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                        selectedNfts.some(n => n.identifier === nft.identifier)
-                          ? 'bg-orange-500 text-white opacity-100 scale-100'
-                          : isSelectionMode || selectedNfts.length > 0
-                          ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                          : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                      }`}
-                      title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                    >
-                      <CheckSquare className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {renderCardOverlayActions(nft)}
                   <NftMedia
                     src={nft.imageUrl || `https://picsum.photos/seed/${nft.identifier}/400/400`}
                     alt={nft.name}
@@ -1118,19 +1312,14 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       {nft.collectionName}
                     </p>
                   </div>
-                  <div className="relative shrink-0">
-                    <button
-                      onClick={(e) => toggleMenu(e, i)}
-                      className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                    >
-                      <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                    </button>
-                    {renderContextMenu(i, nft)}
-                  </div>
+                  {renderCardGearButton(i, nft)}
                 </div>
               </div>
             ))}
           </div>
+          {collectionItems.length > progressiveGrid.visibleCount && (
+            <div ref={progressiveGrid.sentinelRef} className="h-8 w-full" aria-hidden="true" />
+          )}
         </div>
       );
     }
@@ -1153,7 +1342,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           )}
 
           <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
-            {sftItems.map((nft, i) => {
+            {sftItems.slice(0, progressiveGrid.visibleCount).map((nft, i) => {
               const imageUrl = nft.imageUrl || `https://picsum.photos/seed/SFTs-${i}/400/400`;
               return (
                 <div
@@ -1165,10 +1354,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   onTouchStart={(e) => startLongPress(nft, e)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={clearLongPress}
-                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
                 >
                   <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
-                    {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                    {selectedNftIds.has(nft.identifier) && (
                       <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                         <Zap className="w-3 h-3 text-white fill-current" />
                       </div>
@@ -1187,30 +1376,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       loading="lazy"
                     />
 
-                    <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                      <button
-                        onClick={(e) => toggleFavorite(e, nft)}
-                        className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
-                      >
-                        <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleSelection(nft);
-                        }}
-                        className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                          selectedNfts.some(n => n.identifier === nft.identifier)
-                            ? 'bg-orange-500 text-white opacity-100 scale-100'
-                            : isSelectionMode || selectedNfts.length > 0
-                            ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                            : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                        }`}
-                        title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                      >
-                        <CheckSquare className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {renderCardOverlayActions(nft)}
                   </div>
                   <div className="p-4 md:p-5 flex items-start justify-between gap-2 overflow-visible relative">
                     <div className="overflow-hidden">
@@ -1221,21 +1387,16 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                         {nft.collectionName}
                       </p>
                     </div>
-                    <div className="relative shrink-0">
-                      <button
-                        onClick={(e) => toggleMenu(e, i)}
-                        className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                      >
-                        <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                      </button>
-                      {renderContextMenu(i, nft)}
-                    </div>
+                    {renderCardGearButton(i, nft)}
                   </div>
                 </div>
               );
             })}
           </div>
 
+          {sftItems.length > progressiveGrid.visibleCount && (
+            <div ref={progressiveGrid.sentinelRef} className="h-8 w-full" aria-hidden="true" />
+          )}
           <div ref={nftSentinelRef} className="h-1" />
         </div>
       );
@@ -1258,7 +1419,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           )}
           <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
             {displayFolders.map((folder) => {
-              const isFavCollection = firebaseFavoriteCollections.includes(folder.id);
+              const isFavCollection = favoriteCollectionIds.has(folder.id);
               return (
                 <div
                   key={folder.id}
@@ -1270,18 +1431,28 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   }`}
                 >
                   <div className="aspect-square bg-transparent dark:bg-zinc-800/30 overflow-hidden relative p-2 md:p-4">
-                    <button
-                      type="button"
-                      onClick={(e) => toggleFavoriteCollection(e, folder.id)}
-                      className={`absolute top-3 left-3 z-30 p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                        isFavCollection
-                          ? 'bg-orange-500 text-white'
-                          : 'bg-black/40 text-white/70 hover:text-white'
-                      }`}
-                      title={isFavCollection ? 'Remove from prioritized collections' : 'Favorite collection'}
+                    <div
+                      className="absolute top-3 left-3 z-30"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
                     >
-                      <Heart className={`w-4 h-4 ${isFavCollection ? 'fill-current' : ''}`} />
-                    </button>
+                      <GlassButton
+                        size="sm"
+                        material={isFavCollection ? 'tinted' : 'clear'}
+                        tint={isFavCollection ? undefined : 0.32}
+                        pull={false}
+                        onClick={(e) => toggleFavoriteCollection(e, folder.id)}
+                        className={`w-9 h-9 !px-0 shadow-lg ${
+                          isFavCollection
+                            ? 'bg-orange-500 text-white shadow-orange-500/25'
+                            : 'text-white'
+                        }`}
+                        title={isFavCollection ? 'Remove from prioritized collections' : 'Favorite collection'}
+                        aria-label={isFavCollection ? 'Remove from prioritized collections' : 'Favorite collection'}
+                      >
+                        <Heart className={`w-4 h-4 ${isFavCollection ? 'fill-current' : ''}`} />
+                      </GlassButton>
+                    </div>
                     {folder.items.slice(0, 3).reverse().map((nft, idx, arr) => {
                       const isTop = idx === arr.length - 1;
                       const rotation = isTop ? 'rotate-0' : idx === 0 ? '-rotate-6' : 'rotate-6';
@@ -1350,10 +1521,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     onTouchStart={(e) => startLongPress(nft, e)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={clearLongPress}
-                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
                   >
                     <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
-                      {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                      {selectedNftIds.has(nft.identifier) && (
                         <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                           <Zap className="w-3 h-3 text-white fill-current" />
                         </div>
@@ -1372,30 +1543,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                         loading="lazy"
                       />
 
-                      <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                        <button
-                          onClick={(e) => toggleFavorite(e, nft)}
-                          className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
-                        >
-                          <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleSelection(nft);
-                          }}
-                          className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                            selectedNfts.some(n => n.identifier === nft.identifier)
-                              ? 'bg-orange-500 text-white opacity-100 scale-100'
-                              : isSelectionMode || selectedNfts.length > 0
-                              ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                              : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                          }`}
-                          title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                        >
-                          <CheckSquare className="w-4 h-4" />
-                        </button>
-                      </div>
+                      {renderCardOverlayActions(nft)}
                     </div>
                     <div className="p-4 md:p-5 flex items-start justify-between gap-2 overflow-visible relative">
                       <div className="overflow-hidden">
@@ -1406,15 +1554,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                           {nft.collectionName}
                         </p>
                       </div>
-                      <div className="relative shrink-0">
-                        <button
-                          onClick={(e) => toggleMenu(e, i)}
-                          className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                        >
-                          <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                        </button>
-                        {renderContextMenu(i, nft)}
-                      </div>
+                      {renderCardGearButton(i, nft)}
                     </div>
                   </div>
                 );
@@ -1439,7 +1579,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
         <div ref={nftGridRef} className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
 
-          {finalItems.map((item, i) => {
+          {finalItems.slice(0, progressiveGrid.visibleCount).map((item, i) => {
             const nft = item.data;
             const imageUrl = nft.imageUrl || `https://picsum.photos/seed/NFTs-${i}/400/400`;
             return (
@@ -1452,10 +1592,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 onTouchStart={(e) => startLongPress(nft, e)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={clearLongPress}
-                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
               >
                 <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
-                  {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                  {selectedNftIds.has(nft.identifier) && (
                     <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                       <Zap className="w-3 h-3 text-white fill-current" />
                     </div>
@@ -1474,30 +1614,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     loading="lazy"
                   />
 
-                  <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                    <button
-                      onClick={(e) => toggleFavorite(e, nft)}
-                      className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
-                    >
-                      <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSelection(nft);
-                      }}
-                      className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                        selectedNfts.some(n => n.identifier === nft.identifier)
-                          ? 'bg-orange-500 text-white opacity-100 scale-100'
-                          : isSelectionMode || selectedNfts.length > 0
-                          ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                          : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                      }`}
-                      title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                    >
-                      <CheckSquare className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {renderCardOverlayActions(nft)}
                 </div>
                 <div className="p-4 md:p-5 flex items-start justify-between gap-2 overflow-visible relative">
                   <div className="overflow-hidden">
@@ -1508,21 +1625,16 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       {nft.collectionName}
                     </p>
                   </div>
-                  <div className="relative shrink-0">
-                    <button
-                      onClick={(e) => toggleMenu(e, i)}
-                      className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                    >
-                      <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                    </button>
-                    {renderContextMenu(i, nft)}
-                  </div>
+                  {renderCardGearButton(i, nft)}
                 </div>
               </div>
             );
           })}
         </div>
 
+        {progressiveGrid.hasMore && (
+          <div ref={progressiveGrid.sentinelRef} className="h-8 w-full" aria-hidden="true" />
+        )}
         <div ref={nftSentinelRef} className="h-1" />
 
         {nftsQuery.error && (
@@ -1535,7 +1647,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   };
 
   const renderManagementView = () => {
-    const searchLower = searchQuery.toLowerCase();
+    const searchLower = deferredSearchQuery.toLowerCase();
 
     if (activeFolder) {
       if (activeFolder.id === "favorites") {
@@ -1570,9 +1682,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     onTouchStart={(e) => startLongPress(nft, e)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={clearLongPress}
-                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
+                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
                     <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden relative">
-                      {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                      {selectedNftIds.has(nft.identifier) && (
                         <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                           <Zap className="w-3 h-3 text-white fill-current" />
                         </div>
@@ -1590,44 +1702,13 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
 
-                      <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                        <button
-                          onClick={(e) => toggleFavorite(e, nft)}
-                          className="p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg bg-orange-500 text-white"
-                        >
-                          <Heart className="w-4 h-4 fill-current" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleSelection(nft);
-                          }}
-                          className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                            selectedNfts.some(n => n.identifier === nft.identifier)
-                              ? 'bg-orange-500 text-white opacity-100 scale-100'
-                              : isSelectionMode || selectedNfts.length > 0
-                              ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                              : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                          }`}
-                          title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                        >
-                          <CheckSquare className="w-4 h-4" />
-                        </button>
-                      </div>
+                      {renderCardOverlayActions(nft)}
                     </div>
                     <div className="p-4 md:p-5 flex items-start justify-between gap-2 overflow-visible relative">
                       <div className="overflow-hidden flex-grow">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-sm font-black dark:text-white text-gray-900 group-hover:text-orange-500 transition-colors truncate">{nft.name}</h3>
-                          <div className="relative shrink-0">
-                            <button
-                              onClick={(e) => toggleMenu(e, i)}
-                              className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                            >
-                              <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                            </button>
-                            {renderContextMenu(i, nft)}
-                          </div>
+                          {renderCardGearButton(i, nft)}
                         </div>
                         <p className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase tracking-widest mt-1 truncate">{nft.collectionName}</p>
                       </div>
@@ -1670,9 +1751,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   onTouchStart={(e) => startLongPress(nft, e)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={clearLongPress}
-                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNfts.some(n => n.identifier === nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
+                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
                   <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden relative">
-                    {selectedNfts.some(n => n.identifier === nft.identifier) && (
+                    {selectedNftIds.has(nft.identifier) && (
                       <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                         <Zap className="w-3 h-3 text-white fill-current" />
                       </div>
@@ -1690,45 +1771,14 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                     />
 
-                    <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
-                      <button
-                        onClick={(e) => toggleFavorite(e, nft)}
-                        className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
-                      >
-                        <Heart className={`w-4 h-4 ${firebaseFavorites.some((f) => f.identifier === nft.identifier) ? 'fill-current' : ''}`} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleSelection(nft);
-                        }}
-                        className={`p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${
-                          selectedNfts.some(n => n.identifier === nft.identifier)
-                            ? 'bg-orange-500 text-white opacity-100 scale-100'
-                            : isSelectionMode || selectedNfts.length > 0
-                            ? 'bg-black/60 text-white/70 hover:text-white opacity-100 scale-100'
-                            : 'bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 scale-95 hover:scale-100'
-                        }`}
-                        title={selectedNfts.some(n => n.identifier === nft.identifier) ? "Deselect" : "Select"}
-                      >
-                        <CheckSquare className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {renderCardOverlayActions(nft)}
                   </div>
                   <div className="p-4 md:p-5 flex items-start justify-between gap-2 overflow-visible relative">
                     <div className="overflow-hidden">
                       <h3 className="text-sm font-black dark:text-white text-gray-900 group-hover:text-orange-500 transition-colors truncate">{nft.name}</h3>
                       <p className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase tracking-widest mt-1 truncate">{nft.collectionName}</p>
                     </div>
-                    <div className="relative shrink-0">
-                      <button
-                        onClick={(e) => toggleMenu(e, i)}
-                        className={`shrink-0 p-2 md:p-2.5 rounded-full transition-all active:scale-90 ${openMenuId === i ? 'bg-orange-500 text-white shadow-lg' : 'bg-gray-50 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10'}`}
-                      >
-                        <Settings className={`w-4 h-4 transition-transform duration-500 ${openMenuId === i ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                      </button>
-                      {renderContextMenu(i, nft)}
-                    </div>
+                    {renderCardGearButton(i, nft)}
                   </div>
                 </div>
               ))
@@ -1799,39 +1849,52 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 )}
 
                 {folder.id !== 'favorites' && (
-                  <div className="absolute bottom-2 right-2 md:bottom-4 md:right-4 z-30">
-                    <button
+                  <div
+                    className="absolute bottom-2 right-2 md:bottom-4 md:right-4 z-30"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                  >
+                    <GlassButton
+                      size="sm"
+                      material={openFolderMenuId === folder.id ? 'tinted' : 'clear'}
+                      tint={openFolderMenuId === folder.id ? undefined : 0.35}
+                      pull={false}
                       onClick={(e) => toggleFolderMenu(e, folder.id)}
-                      className={`p-3 md:p-2.5 rounded-full backdrop-blur-xl transition-all active:scale-90 shadow-lg ${openFolderMenuId === folder.id ? 'bg-orange-500 text-white' : 'bg-black/40 text-white/70 hover:text-white'}`}
+                      className={`w-9 h-9 !px-0 shadow-lg ${openFolderMenuId === folder.id ? 'bg-orange-500 text-white shadow-orange-500/25' : 'text-white'}`}
+                      aria-label="Folder actions"
                     >
                       <Settings className={`w-4 h-4 transition-transform duration-500 ${openFolderMenuId === folder.id ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                    </button>
+                    </GlassButton>
 
                     {openFolderMenuId === folder.id && (
                       mounted && window.innerWidth < 768 ? createPortal(
                         <>
-                          <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenFolderMenuId(null); }} />
-                          <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="fixed md:absolute bottom-0 md:top-10 left-0 right-0 md:left-auto md:right-0 z-[70] w-full md:w-40 bg-white dark:bg-[#252525] rounded-t-[2rem] md:rounded-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl border-t md:border border-gray-100 dark:border-white/10 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5 animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300">
-                            <div className="w-12 h-1.5 bg-gray-200 dark:bg-white/10 rounded-full mx-auto mb-6 md:hidden" />
-                            <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all">
-                              <div className="flex items-center gap-4 md:gap-2"><Share2 className="w-5 h-5 md:w-4 md:h-4 text-blue-500" /><span>Share</span></div>
-                            </button>
-                            <div className="h-[1px] bg-gray-100 dark:bg-white/5 my-2 md:my-1" />
-                            <button onClick={(e) => handleDeleteFolder(e, folder.id)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 active:scale-95 transition-all">
-                              <div className="flex items-center gap-4 md:gap-2"><Trash2 className="w-5 h-5 md:w-3.5 md:h-3.5" /><span>Delete</span></div>
-                            </button>
+                          <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenFolderMenuId(null); }} />
+                          <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="fixed bottom-0 left-0 right-0 z-[70] w-full animate-in slide-in-from-bottom-full duration-300">
+                            <GlassCard blur={12} tint={0.8} className="w-full rounded-t-[2rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                              <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+                              <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-4 py-4 rounded-2xl text-sm font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
+                                <div className="flex items-center gap-4"><Share2 className="w-5 h-5 text-blue-500" /><span>Share</span></div>
+                              </button>
+                              <div className="h-[1px] bg-black/10 dark:bg-white/10 my-2" />
+                              <button onClick={(e) => handleDeleteFolder(e, folder.id)} className="w-full flex items-center justify-between px-4 py-4 rounded-2xl text-sm font-bold text-red-500 hover:bg-red-500/10 active:scale-95 transition-all">
+                                <div className="flex items-center gap-4"><Trash2 className="w-5 h-5" /><span>Delete</span></div>
+                              </button>
+                            </GlassCard>
                           </div>
                         </>,
                         document.body
                       ) : (
-                        <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="absolute bottom-12 right-0 z-50 w-40 bg-white dark:bg-[#252525] rounded-2xl shadow-2xl border border-gray-100 dark:border-white/10 p-1.5 animate-in zoom-in-95 duration-200">
-                          <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 active:scale-95 transition-all">
-                            <div className="flex items-center gap-2"><Share2 className="w-4 h-4 text-blue-500" /><span>Share</span></div>
-                          </button>
-                          <div className="h-[1px] bg-gray-100 dark:bg-white/5 my-1" />
-                          <button onClick={(e) => handleDeleteFolder(e, folder.id)} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 active:scale-95 transition-all">
-                            <div className="flex items-center gap-2"><Trash2 className="w-3.5 h-3.5" /><span>Delete</span></div>
-                          </button>
+                        <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="absolute bottom-12 right-0 z-50 w-44 animate-in zoom-in-95 duration-200">
+                          <GlassCard blur={12} tint={0.8} className="w-full rounded-2xl p-1.5">
+                            <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
+                              <div className="flex items-center gap-2"><Share2 className="w-4 h-4 text-blue-500" /><span>Share</span></div>
+                            </button>
+                            <div className="h-[1px] bg-black/10 dark:bg-white/10 my-1" />
+                            <button onClick={(e) => handleDeleteFolder(e, folder.id)} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-red-500 hover:bg-red-500/10 active:scale-95 transition-all">
+                              <div className="flex items-center gap-2"><Trash2 className="w-3.5 h-3.5" /><span>Delete</span></div>
+                            </button>
+                          </GlassCard>
                         </div>
                       )
                     )}
@@ -1886,17 +1949,17 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             }}
             size="md"
             highlightClassName="bg-orange-500 shadow-lg shadow-orange-500/20"
-            className="bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-lg backdrop-blur-xl"
+            className="bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10 shadow-sm backdrop-blur-xl"
             options={[
               {
                 value: 'Collectibles',
-                icon: <LayoutDashboard className={`w-3.5 h-3.5 ${viewMode === 'Collectibles' ? 'text-white' : ''}`} />,
-                label: <span className={`text-xs font-black ${viewMode === 'Collectibles' ? 'text-white' : ''}`}>Collectibles</span>,
+                icon: <LayoutDashboard className={`w-3.5 h-3.5 ${viewMode === 'Collectibles' ? 'text-white' : 'text-gray-600 dark:text-gray-400'}`} />,
+                label: <span className={`text-xs font-black ${viewMode === 'Collectibles' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>Collectibles</span>,
               },
               {
                 value: 'Management',
-                icon: <Folder className={`w-3.5 h-3.5 ${viewMode === 'Management' ? 'text-white' : ''}`} />,
-                label: <span className={`text-xs font-black ${viewMode === 'Management' ? 'text-white' : ''}`}>Management</span>,
+                icon: <Folder className={`w-3.5 h-3.5 ${viewMode === 'Management' ? 'text-white' : 'text-gray-600 dark:text-gray-400'}`} />,
+                label: <span className={`text-xs font-black ${viewMode === 'Management' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>Management</span>,
               },
             ]}
           />
@@ -1910,10 +1973,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   setTimeout(() => searchInputRef.current?.focus(), 50);
                 }
               }}
-              className={`relative flex items-center h-10 rounded-full bg-white dark:bg-white/5 border shadow-sm transition-all duration-300 ease-out origin-right overflow-hidden ${
+              className={`relative flex items-center h-10 rounded-full bg-white dark:bg-[#1a1a1d] border shadow-sm transition-all duration-300 ease-out origin-right overflow-hidden ${
                 isSearchExpanded || searchQuery
                   ? 'w-48 sm:w-64 border-orange-500/50 ring-2 ring-orange-500/20 px-3.5 cursor-text'
-                  : 'w-10 justify-center border-gray-100 dark:border-white/10 hover:border-orange-500/40 cursor-pointer shrink-0'
+                  : 'w-10 justify-center border-gray-200/90 dark:border-white/10 hover:border-orange-500/50 cursor-pointer shrink-0'
               }`}
               title={!isSearchExpanded && !searchQuery ? 'Search items' : undefined}
             >
@@ -1921,7 +1984,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
                   isSearchExpanded || searchQuery
                     ? 'text-orange-500 mr-2'
-                    : 'text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               />
               <input
@@ -1973,26 +2036,26 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               }}
               size="md"
               highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
-              className="h-10 bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-sm shrink-0"
+              className="h-10 bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10 shadow-sm shrink-0"
               options={[
                 {
                   value: 'compact',
                   label: '',
                   'aria-label': 'Compact Grid',
-                  icon: <LayoutGrid className={`w-4 h-4 ${!isLargeGrid ? 'text-white' : ''}`} />,
+                  icon: <LayoutGrid className={`w-4 h-4 ${!isLargeGrid ? 'text-white' : 'text-gray-600 dark:text-gray-400'}`} />,
                 },
                 {
                   value: 'large',
                   label: '',
                   'aria-label': 'Large Grid',
-                  icon: <Square className={`w-4 h-4 ${isLargeGrid ? 'text-white' : ''}`} />,
+                  icon: <Square className={`w-4 h-4 ${isLargeGrid ? 'text-white' : 'text-gray-600 dark:text-gray-400'}`} />,
                 },
               ]}
             />
 
             {/* Multi-Select Toggle Button (Liquid Glass) */}
             <GlassButton
-              material={isSelectionMode || selectedNfts.length > 0 ? 'tinted' : 'clear'}
+              material="tinted"
               size="md"
               onClick={() => {
                 if (isSelectionMode || selectedNfts.length > 0) {
@@ -2002,10 +2065,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 }
                 haptics.trigger('selection');
               }}
-              className={`w-10 h-10 !px-0 shrink-0 ${
+              className={`w-10 h-10 !px-0 shrink-0 border transition-colors ${
                 isSelectionMode || selectedNfts.length > 0
-                  ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
-                  : 'text-gray-500 dark:text-gray-300'
+                  ? 'bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'bg-white dark:bg-[#1a1a1d] border-gray-200/90 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
               title={isSelectionMode || selectedNfts.length > 0 ? "Cancel Multi-Select" : "Enable Multi-Select"}
               aria-label={isSelectionMode || selectedNfts.length > 0 ? "Cancel Multi-Select" : "Enable Multi-Select"}
@@ -2015,16 +2078,16 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
             {/* Toggle Portfolio Value Card Button (Liquid Glass) */}
             <GlassButton
-              material={showValueCard ? 'tinted' : 'clear'}
+              material="tinted"
               size="md"
               onClick={() => {
                 setShowValueCard(!showValueCard);
                 haptics.trigger('selection');
               }}
-              className={`w-10 h-10 !px-0 shrink-0 ${
+              className={`w-10 h-10 !px-0 shrink-0 border transition-colors ${
                 showValueCard
-                  ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
-                  : 'text-orange-500'
+                  ? 'bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'bg-white dark:bg-[#1a1a1d] border-gray-200/90 dark:border-white/10 text-orange-500'
               }`}
               title={showValueCard ? "Hide Portfolio Value" : "Show Portfolio Value"}
               aria-label={showValueCard ? "Hide Portfolio Value" : "Show Portfolio Value"}
@@ -2037,42 +2100,60 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           {viewMode === 'Collectibles' && (
             <div className="flex flex-col items-center gap-3 w-full max-w-2xl mx-auto pt-1 animate-in fade-in duration-300">
               <div className="flex items-center justify-center gap-2 flex-wrap text-xs">
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 mr-1 flex items-center gap-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mr-1 flex items-center gap-1">
                   <Filter className="w-3 h-3 text-orange-500" /> Filter:
                 </span>
-                <GlassTabs<'ALL' | 'NFT' | 'SFT'>
+                <GlassTabs<'ALL' | 'NFT' | 'SFT' | 'LISTED'>
                   aria-label="Filter asset type"
                   value={filterType}
                   onValueChange={(t) => {
                     setFilterType(t);
+                    if (t === 'LISTED') {
+                      setActiveCollectionId(null);
+                    }
                     haptics.trigger('selection');
                   }}
                   size="sm"
                   highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
-                  className="bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10"
+                  className="bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10"
                   options={[
-                    { value: 'ALL', label: <span className={`font-black text-[11px] ${filterType === 'ALL' ? 'text-white' : ''}`}>All Types</span> },
-                    { value: 'NFT', label: <span className={`font-black text-[11px] ${filterType === 'NFT' ? 'text-white' : ''}`}>NFTs Only</span> },
-                    { value: 'SFT', label: <span className={`font-black text-[11px] ${filterType === 'SFT' ? 'text-white' : ''}`}>SFTs Only</span> },
+                    { value: 'ALL', label: <span className={`font-black text-[11px] ${filterType === 'ALL' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>All Types</span> },
+                    { value: 'NFT', label: <span className={`font-black text-[11px] ${filterType === 'NFT' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>NFTs</span> },
+                    { value: 'SFT', label: <span className={`font-black text-[11px] ${filterType === 'SFT' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>SFTs</span> },
+                    { value: 'LISTED', label: <span className={`font-black text-[11px] ${filterType === 'LISTED' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>Listed</span> },
                   ]}
                 />
 
                 <div className="h-4 w-px bg-gray-200 dark:bg-white/10 mx-1" />
 
-                <select
-                  value={sortBy}
-                  onChange={(e) => {
-                    setSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR');
-                    haptics.trigger('selection');
-                  }}
-                  className="px-3 py-1.5 rounded-full font-black text-[11px] bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500/40 cursor-pointer"
-                  aria-label="Sort collectibles"
-                >
-                  <option value="DEFAULT">Sort: Default</option>
-                  <option value="AZ">Sort: A → Z</option>
-                  <option value="COUNT">Sort: Most Owned</option>
-                  <option value="FLOOR">Sort: Highest Floor</option>
-                </select>
+                <div className="relative inline-flex items-center">
+                  <select
+                    value={sortBy}
+                    onChange={(e) => {
+                      setSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR');
+                      haptics.trigger('selection');
+                    }}
+                    className="appearance-none h-9 pl-4 pr-9 rounded-full font-black text-[11px] bg-white dark:bg-[#1a1a1d] border border-gray-200/90 dark:border-white/10 text-gray-700 dark:text-gray-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 cursor-pointer hover:border-orange-500/50 transition-colors"
+                    aria-label="Sort collectibles"
+                  >
+                    <option value="DEFAULT" className="bg-white dark:bg-[#1a1a1a]">Sort: Default</option>
+                    <option value="AZ" className="bg-white dark:bg-[#1a1a1a]">Sort: A → Z</option>
+                    <option value="COUNT" className="bg-white dark:bg-[#1a1a1a]">Sort: Most Owned</option>
+                    <option value="FLOOR" className="bg-white dark:bg-[#1a1a1a]">Sort: Highest Floor</option>
+                  </select>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400 pointer-events-none absolute right-3.5"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </div>
 
                 {(filterType !== 'ALL' || selectedCollectionFilter || sortBy !== 'DEFAULT') && (
                   <button
@@ -2097,33 +2178,42 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       setSelectedCollectionFilter(null);
                       haptics.trigger('selection');
                     }}
-                    className={`px-3 py-1 rounded-full font-black text-[10px] uppercase tracking-wider whitespace-nowrap shrink-0 transition-all ${
+                    className={`px-3 py-1.5 rounded-full font-black text-[10px] uppercase tracking-wider whitespace-nowrap shrink-0 transition-all border ${
                       selectedCollectionFilter === null
-                        ? 'bg-gray-900 text-white dark:bg-white dark:text-black shadow-sm'
-                        : 'bg-gray-100 dark:bg-white/5 text-gray-400 border border-gray-200 dark:border-white/10 hover:text-gray-900 dark:hover:text-white'
+                        ? 'bg-gray-900 border-gray-900 text-white dark:bg-white dark:border-white dark:text-black shadow-sm'
+                        : 'bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200/90 dark:border-white/10 hover:border-orange-500/40 hover:text-gray-900 dark:hover:text-white shadow-sm'
                     }`}
                   >
                     All Collections
                   </button>
-                  {availableCollections.map((col) => (
-                    <button
-                      key={col.id}
-                      onClick={() => {
-                        setSelectedCollectionFilter(selectedCollectionFilter === col.id ? null : col.id);
-                        haptics.trigger('selection');
-                      }}
-                      className={`px-3 py-1 rounded-full font-black text-[10px] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all ${
-                        selectedCollectionFilter === col.id
-                          ? 'bg-orange-500 text-white shadow-sm'
-                          : 'bg-gray-100 dark:bg-white/5 text-gray-400 border border-gray-200 dark:border-white/10 hover:text-gray-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <span>{col.name}</span>
-                      <span className="px-1.5 py-0.2 bg-black/20 rounded-full text-[9px]">
-                        {col.count}
-                      </span>
-                    </button>
-                  ))}
+                  {availableCollections.map((col) => {
+                    const isActive = selectedCollectionFilter === col.id;
+                    return (
+                      <button
+                        key={col.id}
+                        onClick={() => {
+                          setSelectedCollectionFilter(isActive ? null : col.id);
+                          haptics.trigger('selection');
+                        }}
+                        className={`px-3 py-1.5 rounded-full font-black text-[10px] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all border ${
+                          isActive
+                            ? 'bg-orange-500 border-orange-500 text-white shadow-sm'
+                            : 'bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200/90 dark:border-white/10 hover:border-orange-500/40 hover:text-gray-900 dark:hover:text-white shadow-sm'
+                        }`}
+                      >
+                        <span>{col.name}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[9px] font-black leading-none ${
+                            isActive
+                              ? 'bg-black/20 text-white'
+                              : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+                          }`}
+                        >
+                          {col.count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2141,12 +2231,12 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   haptics.trigger('selection');
                 }}
                 size="md"
-                highlightClassName="bg-white dark:bg-white/15 shadow-sm"
-                className="bg-black/[0.04] dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/10"
+                highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
+                className="bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10 shadow-sm"
                 options={tabs.map((tab) => ({
                   value: tab.id,
                   label: (
-                    <span className={`text-xs sm:text-sm font-black ${activeTab === tab.id ? 'text-orange-500 dark:text-white' : ''}`}>
+                    <span className={`text-xs sm:text-sm font-black transition-colors ${activeTab === tab.id ? 'text-white' : 'text-gray-700 dark:text-gray-300 hover:text-orange-500'}`}>
                       {tab.label}
                     </span>
                   ),
@@ -2169,237 +2259,25 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         )}
       </div>
 
-      {/* NFT Detail Modal */}
-      {selectedItem && (
-        <div className="fixed inset-0 z-[300] flex items-end md:items-center justify-center p-0 md:p-10 animate-in fade-in duration-400 overscroll-contain" style={{ touchAction: 'none' }}>
-          <div className="absolute inset-0 bg-black/80 md:bg-black/90 backdrop-blur-md md:backdrop-blur-3xl" onClick={() => setSelectedItem(null)}></div>
-
-          <div className="relative w-full max-w-5xl bg-white dark:bg-[#121212] rounded-t-[2.5rem] md:rounded-[3rem] shadow-[0_-20px_50px_rgba(0,0,0,0.3)] md:shadow-[0_0_100px_rgba(249,115,22,0.15)] overflow-hidden border-t md:border border-gray-100 dark:border-white/10 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[100dvh] md:h-[75vh] max-h-[100dvh]" style={{ touchAction: 'auto' }}>
-
-            {/* Mobile Drag Indicator */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full md:hidden z-50 pointer-events-none"></div>
-
-            {/* Close Button Mobile */}
-            <button
-              onClick={() => setSelectedItem(null)}
-              className="absolute top-4 right-4 z-50 p-2.5 bg-black/50 backdrop-blur-xl rounded-full text-white hover:bg-orange-500 transition-all md:hidden active:scale-95"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Left Side: Large Image Preview */}
-            <div className="w-full md:w-[45%] shrink-0 h-[45%] sm:h-[50%] md:h-full relative group bg-white dark:bg-[#080808] flex items-center justify-center p-0 md:p-8">
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent z-10 opacity-0 group-hover:opacity-100 transition-all duration-500" />
-              <div className="relative z-0 w-full h-full flex items-center justify-center">
-                <NftMedia
-                  src={selectedItem.originalImageUrl || selectedItem.imageUrl}
-                  alt={selectedItem.name || ''}
-                  mimeType={selectedItem.mimeType}
-                  thumbnailFallback={selectedItem.thumbnailUrl || undefined}
-                  className="max-w-full max-h-full w-auto h-auto object-contain xl:object-cover rounded-xl md:rounded-[2rem] drop-shadow-2xl transition-transform duration-700 group-hover:scale-105"
-                />
-              </div>
-              <div className="absolute bottom-10 left-10 right-10 z-20 hidden md:block opacity-0 group-hover:opacity-100 transition-all translate-y-4 group-hover:translate-y-0 duration-500">
-                <h2 className="text-2xl font-black text-white drop-shadow-2xl">{selectedItem.name}</h2>
-                <p className="text-orange-500 font-bold uppercase tracking-[0.3em] text-[10px] mt-2 drop-shadow-lg">{selectedItem.collection}</p>
-              </div>
-            </div>
-
-            {/* Right Side: Details & Actions */}
-            <div className="w-full md:w-[55%] flex-1 md:h-full flex flex-col bg-white dark:bg-[#121212] overflow-hidden">
-
-              {/* Fixed Header & Description */}
-              <div className="shrink-0 p-6 pb-2 md:p-10 md:pb-4 space-y-6 md:space-y-8 bg-white dark:bg-[#121212] z-10 border-b border-gray-100 dark:border-white/5">
-                {/* Header Info */}
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-3">
-                      <h1 className="text-[23px] md:text-[29px] font-black text-gray-900 dark:text-white leading-tight">
-                        {selectedItem.name}
-                      </h1>
-                      <span className="px-3 py-1 bg-orange-500/10 border border-orange-500/20 text-orange-500 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-sm shrink-0">
-                        {selectedItem.type || 'NFT'}
-                      </span>
-                      {selectedItem.type === 'SFT' && parseInt(selectedItem.balance || '1') > 1 && (
-                        <span className="px-2.5 py-1 bg-orange-500 text-white rounded-full text-[9px] font-black uppercase tracking-widest shadow-sm shrink-0">
-                          {selectedItem.balance} Assets
-                        </span>
-                      )}
-                      {selectedItem.collection === 'BCNPASS-40e72d' && (
-                        <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 text-blue-500 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-sm shrink-0">
-                          Premium
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 cursor-pointer group/id" onClick={() => {
-                      navigator.clipboard.writeText(selectedItem.identifier || '');
-                      alert('Identifier copied!');
-                    }}>
-                      <p className="text-[10px] text-gray-400 font-bold group-hover/id:text-orange-500 transition-colors">
-                        ID: {selectedItem.identifier?.slice(0, 16)}...
-                      </p>
-                      <Share2 className="w-3 h-3 text-gray-400" />
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setSelectedItem(null)}
-                    className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all hidden md:block"
-                  >
-                    <X className="w-6 h-6" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Scrollable Content */}
-              <div className="flex-1 overflow-y-auto scrollbar-hide p-6 md:p-10 pt-4 md:pt-6 space-y-8 md:space-y-10">
-                {/* Main Stats Card */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="px-4 py-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 group hover:border-orange-500/30 transition-all relative overflow-hidden">
-                    <p className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-0.5 z-10 text-nowrap">Collection</p>
-                    <p className="text-xs font-black dark:text-white truncate z-10">{selectedItem.collection}</p>
-                    <Folder className="absolute -right-1.5 -bottom-1.5 w-8 h-8 text-gray-400/10 group-hover:text-orange-500/10 transition-colors" />
-                  </div>
-                  <div className="px-4 py-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 group hover:border-orange-500/30 transition-all relative overflow-hidden">
-                    <p className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-0.5 z-10 text-nowrap">Floor Price</p>
-                    <p className="text-xs font-black dark:text-white z-10">{itemFloorPrice ?? '...'}</p>
-                    <Zap className="absolute -right-1.5 -bottom-1.5 w-8 h-8 text-gray-400/10 group-hover:text-orange-500/10 transition-colors" />
-                  </div>
-                </div>
-
-                {/* Description */}
-                {selectedItem.description && (
-                  <div className="space-y-3">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Description</h3>
-                    <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed font-medium bg-gray-50 dark:bg-white/5 p-4 rounded-2xl border border-gray-100 dark:border-white/10 italic">
-                      {selectedItem.description}
-                    </p>
-                  </div>
-                )}
-
-                {/* Attributes Grid */}
-                {selectedItem.attributes && selectedItem.attributes.length > 0 && (
-                  <div className="space-y-4">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Traits & Properties</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {selectedItem.attributes.map((attr, idx) => (
-                        <div key={idx} className="p-4 rounded-xl bg-white dark:bg-[#1a1a1a] shadow-sm border border-gray-100 dark:border-white/5 hover:border-orange-500/50 hover:shadow-lg hover:shadow-orange-500/5 transition-all text-center">
-                          <p className="text-[8px] font-black text-orange-500 uppercase tracking-widest mb-1">{attr.trait_type}</p>
-                          <p className="text-[10px] font-black dark:text-white truncate">{attr.value}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Transaction History (Activity) */}
-                {selectedItem.identifier && (
-                  <NftActivityHistory identifier={selectedItem.identifier} />
-                )}
-
-                {/* External Links */}
-                <div className="flex items-center justify-center gap-8 py-4 border-t border-gray-100 dark:border-white/5">
-                  <a href={`https://explorer.multiversx.com/nfts/${selectedItem.identifier}`} target="_blank" className="text-[9px] font-black text-gray-400 uppercase tracking-widest hover:text-orange-500 transition-colors flex items-center gap-1.5">
-                    Explorer <Share2 className="w-3 h-3" />
-                  </a>
-                  <a href={`https://oox.art/marketplace/nfts/${selectedItem.identifier}`} target="_blank" className="text-[9px] font-black text-gray-400 uppercase tracking-widest hover:text-orange-500 transition-colors flex items-center gap-1.5">
-                    OOX Marketplace <DollarSign className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-
-              {/* Action Footer */}
-              <div className="shrink-0 px-4 py-3 pb-[calc(12px+env(safe-area-bottom))] md:px-6 md:py-4 bg-white dark:bg-[#121212] border-t border-gray-100 dark:border-white/10 flex items-center justify-center gap-2 overflow-visible flex-wrap">
-                <button
-                  onClick={(e) => {
-                    setSelectedItem(null);
-                    setTimeout(() => openBurnModal(e, {
-                      identifier: selectedItem.identifier!,
-                      name: selectedItem.name!,
-                      collection: selectedItem.collection!,
-                      collectionName: selectedItem.collection!,
-                      imageUrl: selectedItem.imageUrl,
-                      originalImageUrl: selectedItem.originalImageUrl || null,
-                      thumbnailUrl: selectedItem.thumbnailUrl || null,
-                      type: selectedItem.type!,
-                      balance: selectedItem.balance
-                    }), 100);
-                  }}
-                  className="group relative flex-[1_0_auto] min-w-[70px] h-[44px] bg-red-500/10 dark:bg-red-500/15 text-red-500 rounded-xl font-black text-[11px] flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white active:scale-95 transition-all"
-                >
-                  <Flame className="w-4 h-4" />
-                  <span className="hidden md:inline">Burn</span>
-                  <div className="absolute bottom-full left-0 mb-2 px-2.5 py-1 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] font-bold rounded-lg pointer-events-none whitespace-nowrap shadow-xl opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 z-[300]">
-                    Burn Asset
-                    <div className="absolute -bottom-1 left-4 w-2 h-2 bg-gray-900 dark:bg-white rotate-45" />
-                  </div>
-                </button>
-
-                <button
-                  onClick={(e) => handleDownload(e, selectedItem.imageUrl, selectedItem.name || 'nft')}
-                  className="group relative flex-[1_0_auto] min-w-[70px] h-[44px] bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 rounded-xl font-black text-[11px] flex items-center justify-center gap-1.5 hover:bg-gray-700 hover:text-white dark:hover:bg-white/20 active:scale-95 transition-all"
-                >
-                  <Download className="w-4 h-4" />
-                  <span className="hidden md:inline">Save</span>
-                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] font-bold rounded-lg pointer-events-none whitespace-nowrap shadow-xl opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 z-[300]">
-                    Save Image
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-white rotate-45" />
-                  </div>
-                </button>
-
-                <button
-                  onClick={(e) => {
-                    setSelectedItem(null);
-                    setTimeout(() => openSendModal(e, {
-                      identifier: selectedItem.identifier!,
-                      name: selectedItem.name!,
-                      collection: selectedItem.collection!,
-                      collectionName: selectedItem.collection!,
-                      imageUrl: selectedItem.imageUrl,
-                      originalImageUrl: selectedItem.originalImageUrl || null,
-                      thumbnailUrl: selectedItem.thumbnailUrl || null,
-                      type: selectedItem.type!,
-                      balance: selectedItem.balance
-                    }), 100);
-                  }}
-                  className="group relative flex-[1_0_auto] min-w-[70px] h-[44px] bg-blue-500/10 dark:bg-blue-500/15 text-blue-500 rounded-xl font-black text-[11px] flex items-center justify-center gap-1.5 hover:bg-blue-500 hover:text-white active:scale-95 transition-all"
-                >
-                  <Send className="w-4 h-4" />
-                  <span className="hidden md:inline">Send</span>
-                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] font-bold rounded-lg pointer-events-none whitespace-nowrap shadow-xl opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 z-[300]">
-                    Send Asset
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-white rotate-45" />
-                  </div>
-                </button>
-
-                <button
-                  onClick={(e) => {
-                    setSelectedItem(null);
-                    setTimeout(() => openSellModal(e, {
-                      identifier: selectedItem.identifier!,
-                      name: selectedItem.name!,
-                      collection: selectedItem.collection!,
-                      collectionName: selectedItem.collection!,
-                      imageUrl: selectedItem.imageUrl,
-                      originalImageUrl: selectedItem.originalImageUrl || null,
-                      thumbnailUrl: selectedItem.thumbnailUrl || null,
-                      type: selectedItem.type!,
-                      balance: selectedItem.balance
-                    }), 100);
-                  }}
-                  className="group relative flex-[1_0_auto] min-w-[70px] h-[44px] bg-orange-500/10 dark:bg-orange-500/15 text-orange-500 rounded-xl font-black text-[11px] flex items-center justify-center gap-1.5 hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
-                >
-                  <DollarSign className="w-4 h-4" />
-                  <span className="hidden md:inline">List</span>
-                  <div className="absolute bottom-full right-0 mb-2 px-2.5 py-1 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] font-bold rounded-lg pointer-events-none whitespace-nowrap shadow-xl opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 z-[300]">
-                    List on OOX
-                    <div className="absolute -bottom-1 right-4 w-2 h-2 bg-gray-900 dark:bg-white rotate-45" />
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* NFT Detail Modal (Liquid Glass) */}
+      <NftDetailModal
+        selectedItem={selectedItem}
+        itemFloorPrice={itemFloorPrice}
+        onClose={() => setSelectedItem(null)}
+        onDownload={handleDownload}
+        onOpenBurn={openBurnModal}
+        onOpenSend={openSendModal}
+        onOpenSell={openSellModal}
+        onWithdrawListing={(target) => {
+          void _handleWithdrawListing(target.auctionId, target.displayName, () => {
+            handleWithdrawSuccess(target);
+          });
+        }}
+        onOpenChangePrice={(target) => {
+          setListingToChangePrice(target);
+          setIsChangePriceModalOpen(true);
+        }}
+      />
 
             {/* Asset Send Modal */}
       <AssetSendModal
@@ -2425,7 +2303,38 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         selectedPaymentToken={selectedPaymentToken}
         setSelectedPaymentToken={setSelectedPaymentToken}
         onSell={handleSellNft}
-        paymentTokens={OOX_PAYMENT_TOKENS}
+        paymentTokens={ooxPaymentTokens}
+      />
+
+      {/* Change Price Modal (OOX Listed) */}
+      <ChangePriceModal
+        isOpen={isChangePriceModalOpen}
+        onClose={() => {
+          setIsChangePriceModalOpen(false);
+          setListingToChangePrice(null);
+        }}
+        listing={listingToChangePrice}
+        paymentTokens={ooxPaymentTokens}
+        onConfirm={({ newPrice, newBuyNowPrice, paymentToken }) => {
+          if (!listingToChangePrice) return;
+          const target = listingToChangePrice;
+          void _handleChangeListingPrice(
+            {
+              auctionId: target.auctionId,
+              assetName: target.displayName,
+              isAuction: target.priceType !== 'fixed',
+              newPrice,
+              newBuyNowPrice,
+              paymentToken,
+            },
+            (updated) => {
+              ooxListings.updateListingPriceOptimistic(target.auctionId, updated);
+              setIsChangePriceModalOpen(false);
+              setListingToChangePrice(null);
+              showToast(`Price updated for ${target.displayName}`, 'success');
+            }
+          );
+        }}
       />
 
       {/* Move Modal */}
@@ -2461,7 +2370,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         selectedNfts={selectedNfts}
         selectedPaymentToken={selectedPaymentToken}
         setSelectedPaymentToken={setSelectedPaymentToken}
-        paymentTokens={OOX_PAYMENT_TOKENS}
+        paymentTokens={ooxPaymentTokens}
         onSellMultiple={async (items, paymentToken) => {
           await _handleSellMultipleNfts(items, paymentToken, () => {
             setSelectedNfts([]);

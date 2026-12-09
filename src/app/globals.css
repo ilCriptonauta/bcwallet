@@ -42,13 +42,25 @@
 }
 
 
-/* Force image dimensions to prevent layout shifts */
+/* Force image dimensions to prevent layout shifts and smooth GPU hover scale */
 .nft-card img,
 .nft-card video {
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   display: block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Respect user reduced-motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Protect Tailwind responsive display utilities from @multiversx/sdk-dapp-ui runtime .hidden injection */
