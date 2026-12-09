@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, DollarSign, Send, Folder, Flame, Trash2 } from 'lucide-react';
 import { GlassCard, GlassButton } from '@/components/liquid-glass';
 import type { NormalizedNft } from '@/helpers';
@@ -27,12 +28,21 @@ export const MultiSelectFloatingBar: React.FC<MultiSelectFloatingBarProps> = ({
   onOpenMultiBurn,
   onOpenRemoveConfirmation,
 }) => {
-  if (selectedNfts.length === 0) return null;
+  const [mounted, setMounted] = useState(false);
 
-  return (
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (selectedNfts.length === 0 || !mounted) return null;
+
+  return createPortal(
     <>
-      {/* Mobile Bottom Sheet (< md) */}
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-[120] bg-white/95 dark:bg-[#121215]/95 backdrop-blur-2xl border-t border-gray-200 dark:border-white/10 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.3)] animate-in slide-in-from-bottom duration-300">
+      {/* Mobile Bottom Bar (< md) — portaled to document.body so iOS Safari never detaches it on toolbar collapse */}
+      <div
+        className="md:hidden fixed inset-x-0 bottom-0 z-[120] bg-white/95 dark:bg-[#121215]/95 backdrop-blur-2xl border-t border-gray-200 dark:border-white/10 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.3)] animate-in slide-in-from-bottom duration-300"
+        style={{ transform: 'translate3d(0, 0, 0)' }}
+      >
         <div className="max-w-md mx-auto space-y-3">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
@@ -184,6 +194,7 @@ export const MultiSelectFloatingBar: React.FC<MultiSelectFloatingBarProps> = ({
           </div>
         </GlassCard>
       </div>
-    </>
+    </>,
+    document.body
   );
 };

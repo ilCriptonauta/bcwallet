@@ -162,7 +162,7 @@ export const ListedGrid: React.FC<ListedGridProps> = memo(({
 
                     {/* Quantity Badge for SFTs */}
                     {listing.assetType === 'SFT' && Number(listing.quantity) > 1 && (
-                      <div className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-orange-500 text-white text-[10px] font-black uppercase tracking-wider shadow-lg">
+                      <div className="absolute bottom-3 right-3 z-10 px-2.5 py-1 rounded-full bg-orange-500 text-white text-[10px] font-black uppercase tracking-wider shadow-lg">
                         {listing.quantity} Assets
                       </div>
                     )}

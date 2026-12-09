@@ -72,6 +72,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1, // Previene lo zoom fastidioso su input in iOS
   userScalable: false, // In combinazione con maximumScale=1 è essenziale
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#f8fafc' }, // slate-50
     { media: '(prefers-color-scheme: dark)', color: '#0c0c0e' },  // dark bg
@@ -84,7 +85,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${plusJakarta.variable} bg-slate-50 dark:bg-[#0c0c0e]`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
