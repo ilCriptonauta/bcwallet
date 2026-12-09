@@ -9,9 +9,11 @@ import Splash from '@/components/Splash';
 import TabSystem from '@/components/TabSystem';
 import ToolsPage from '@/components/ToolsPage';
 import LicensePage from '@/components/LicensePage';
+import { WhatsNewModal } from '@/components/modals/WhatsNewModal';
 import { useRouter } from 'next/navigation';
 import { RouteNamesEnum } from '@/localConstants';
 import { useGetIsLoggedIn, useGetAccountInfo, useGetNetworkConfig } from '@/lib';
+import { checkOnxProAccess } from '@/lib/onxPro';
 import axios from 'axios';
 
 type Page = 'home' | 'tools' | 'license';
@@ -37,6 +39,7 @@ export default function Home() {
   const { network } = useGetNetworkConfig();
   const router = useRouter();
   const [isPro, setIsPro] = useState(false);
+  const [showWhatsNew, setShowWhatsNew] = useState(false);
   const searchParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const rawTab = searchParams.get('tab');
   const initialPage: Page = rawTab === 'tools' || rawTab === 'license' ? rawTab : 'home';
@@ -54,7 +57,10 @@ export default function Home() {
     let active = true;
 
     const checkLicenses = async () => {
-      if (!isLoggedIn || !address || !network?.apiAddress) return;
+      if (!isLoggedIn || !address || !network?.apiAddress) {
+        if (active) setIsPro(false);
+        return;
+      }
 
       try {
         const licenseCollections = ['BCNPASS-40e72d']; // Add more licensed collections here in the future
@@ -65,6 +71,12 @@ export default function Home() {
             if (active) setIsPro(true);
             return; // Stop checking if at least one valid license is found
           }
+        }
+
+        // Fallback: unlock PRO if the user holds at least $30 worth of $ONX (ONX-3e51c8) in their wallet
+        const onxStatus = await checkOnxProAccess(network.apiAddress, address);
+        if (active) {
+          setIsPro(onxStatus.hasOnxPro);
         }
       } catch (error) {
         console.error("Failed to check licenses", error);
@@ -90,6 +102,27 @@ export default function Home() {
       localStorage.setItem('theme', 'light');
     }
   }, [isDarkMode]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    try {
+      const seen = localStorage.getItem('bcw_whats_new_v2_seen');
+      if (!seen) {
+        setShowWhatsNew(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [isLoggedIn]);
+
+  const handleCloseWhatsNew = () => {
+    setShowWhatsNew(false);
+    try {
+      localStorage.setItem('bcw_whats_new_v2_seen', 'true');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   if (!isLoggedIn) {
     return <Splash onLogin={() => router.push(RouteNamesEnum.unlock)} />;
@@ -126,6 +159,8 @@ export default function Home() {
       </main>
 
       <Footer />
+
+      <WhatsNewModal isOpen={showWhatsNew} onClose={handleCloseWhatsNew} />
     </div>
   );
 }

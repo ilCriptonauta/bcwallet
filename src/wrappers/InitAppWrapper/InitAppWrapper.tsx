@@ -107,9 +107,28 @@ export const InitAppWrapper = ({ children }: PropsWithChildren) => {
       }
     };
 
+    // Disable pinch-to-zoom on iOS Safari (which ignores user-scalable=no since iOS 10)
+    const preventGestureZoom = (event: Event) => {
+      event.preventDefault();
+    };
+    const preventPinchTouchMove = (event: TouchEvent) => {
+      if (event.touches.length > 1) {
+        event.preventDefault();
+      }
+    };
+
     window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    document.addEventListener('gesturestart', preventGestureZoom, { passive: false });
+    document.addEventListener('gesturechange', preventGestureZoom, { passive: false });
+    document.addEventListener('gestureend', preventGestureZoom, { passive: false });
+    document.addEventListener('touchmove', preventPinchTouchMove, { passive: false });
+
     return () => {
       window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+      document.removeEventListener('gesturestart', preventGestureZoom);
+      document.removeEventListener('gesturechange', preventGestureZoom);
+      document.removeEventListener('gestureend', preventGestureZoom);
+      document.removeEventListener('touchmove', preventPinchTouchMove);
     };
   }, []);
 

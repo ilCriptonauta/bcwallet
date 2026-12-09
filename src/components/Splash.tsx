@@ -32,11 +32,16 @@ const Splash: React.FC<SplashProps> = ({ onLogin }) => {
           {/* Large Logo */}
           <div className="relative mb-8 sm:mb-12 md:mb-10 group flex items-center justify-center">
             <div className="absolute -inset-20 sm:-inset-32 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-brand-orange/30 via-brand-orange/0 to-transparent opacity-100 transition-opacity duration-700" />
-            <img
-              src="/bacon-icon.png"
-              alt="Bacon Logo"
-              className="relative w-40 h-40 sm:w-48 sm:h-48 rounded-3xl object-cover shadow-2xl shadow-brand-orange/40 group-hover:scale-105 transition-transform duration-700"
-            />
+            <div className="relative group-hover:scale-105 transition-transform duration-700">
+              <img
+                src="/bacon-icon.png"
+                alt="Bacon Logo"
+                className="relative w-40 h-40 sm:w-48 sm:h-48 rounded-3xl object-cover shadow-2xl shadow-brand-orange/40"
+              />
+              <span className="absolute -top-2.5 -right-3 z-10 rotate-12 px-2.5 py-1 rounded-full bg-[#16161a]/90 backdrop-blur-md border border-brand-orange/50 text-brand-orange text-[11px] sm:text-xs font-black tracking-wider shadow-lg shadow-black/60 ring-2 ring-[#0c0c0e] select-none">
+                2.0
+              </span>
+            </div>
           </div>
 
           {/* Name */}

@@ -1,21 +1,36 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAccountNfts } from '@/helpers';
-import { useGetAccountInfo } from '@/lib';
+import { useGetAccountInfo, useGetNetworkConfig } from '@/lib';
+import { checkOnxProAccess, ONX_PRO_MIN_USD, type OnxProStatus } from '@/lib/onxPro';
 import { NftMedia } from './NftMedia';
-import { ShieldCheck, Award, Hash, ArrowUpRight, X, Folder, Rocket, PlusCircle } from 'lucide-react';
+import { ShieldCheck, Award, Hash, ArrowUpRight, X, Folder, Rocket, PlusCircle, Coins } from 'lucide-react';
 
 const LICENSE_COLLECTION = 'BCNPASS-40e72d';
 
 const LicensePage: React.FC = () => {
     const account = useGetAccountInfo()?.account;
     const address = account?.address;
+    const { network } = useGetNetworkConfig();
     const { items: nfts, isLoading } = useAccountNfts({ address, enabled: !!address });
+    const [onxStatus, setOnxStatus] = useState<OnxProStatus | null>(null);
 
-    React.useEffect(() => {
+    useEffect(() => {
         window.scrollTo(0, 0);
     }, []);
+
+    useEffect(() => {
+        let active = true;
+        if (!address || !network?.apiAddress) {
+            setOnxStatus(null);
+            return;
+        }
+        checkOnxProAccess(network.apiAddress, address, ONX_PRO_MIN_USD).then((status) => {
+            if (active) setOnxStatus(status);
+        });
+        return () => { active = false; };
+    }, [address, network?.apiAddress]);
 
     const license = useMemo(() => {
         return nfts.find(nft =>
@@ -23,6 +38,13 @@ const LicensePage: React.FC = () => {
             nft.name.toLowerCase().includes('bacon pass')
         );
     }, [nfts]);
+
+    const hasOnxPro = Boolean(onxStatus?.hasOnxPro);
+    const hasPro = Boolean(license || hasOnxPro);
+    const onxValueUsd = onxStatus?.onxValueUsd ?? 0;
+    const onxBalance = onxStatus?.onxBalance ?? 0;
+    const onxProgress = Math.min(100, (onxValueUsd / ONX_PRO_MIN_USD) * 100);
+    const remainingUsd = Math.max(0, ONX_PRO_MIN_USD - onxValueUsd);
 
     if (isLoading) {
         return (
@@ -112,8 +134,8 @@ const LicensePage: React.FC = () => {
 
                 <div className="pt-10 border-t border-slate-100 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-xl mx-auto">
                     <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center border ${license ? 'bg-green-500/10 border-green-500/20' : 'bg-gray-500/10 border-gray-500/20'}`}>
-                            {license ? (
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center border ${hasPro ? 'bg-green-500/10 border-green-500/20' : 'bg-gray-500/10 border-gray-500/20'}`}>
+                            {hasPro ? (
                                 <ShieldCheck className="w-5 h-5 text-green-500" />
                             ) : (
                                 <X className="w-5 h-5 text-gray-400" />
@@ -121,21 +143,68 @@ const LicensePage: React.FC = () => {
                         </div>
                         <div className="text-left">
                             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Status</p>
-                            <p className={`text-sm font-black ${license ? 'text-green-500' : 'text-gray-400'}`}>
-                                {license ? 'Active License' : 'Inactive'}
+                            <p className={`text-sm font-black ${hasPro ? 'text-green-500' : 'text-gray-400'}`}>
+                                {license ? 'Active License' : hasOnxPro ? 'Active via $ONX' : 'Inactive'}
                             </p>
                         </div>
                     </div>
 
-                    {license && (
+                    {hasPro && (
                         <div className="px-6 py-2.5 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-500 text-[10px] font-black uppercase tracking-[0.2em]">
                             Pro Member
                         </div>
                     )}
                 </div>
 
-                {/* Benefits Section - Only visible if no license owned */}
-                {!license && (
+                {/* $ONX Hold Unlock Tracker */}
+                <div className="max-w-xl mx-auto p-6 rounded-3xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-left space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border ${hasOnxPro ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500' : 'bg-orange-500/10 border-orange-500/20 text-orange-500'}`}>
+                                <Coins className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                                    Unlock PRO with $ONX
+                                </p>
+                                <p className="text-[11px] font-medium text-slate-500 dark:text-gray-400">
+                                    Hold at least ${ONX_PRO_MIN_USD} worth of $ONX in your wallet
+                                </p>
+                            </div>
+                        </div>
+                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${hasOnxPro ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25' : 'bg-orange-500/10 text-orange-500 border border-orange-500/20'}`}>
+                            {hasOnxPro ? 'Unlocked' : `$${onxValueUsd.toFixed(2)} / $${ONX_PRO_MIN_USD}`}
+                        </span>
+                    </div>
+
+                    <div className="space-y-2">
+                        <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                            <div
+                                className={`h-full rounded-full transition-all duration-700 ${hasOnxPro ? 'bg-emerald-500' : 'bg-gradient-to-r from-orange-500 to-yellow-500'}`}
+                                style={{ width: `${onxProgress}%` }}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-gray-400">
+                            <span>
+                                Balance: {onxBalance.toLocaleString('en-US', { maximumFractionDigits: 2 })} $ONX (${onxValueUsd.toFixed(2)})
+                            </span>
+                            {!hasOnxPro && (
+                                <a
+                                    href="https://xexchange.com/swap?firstToken=EGLD&secondToken=ONX-3e51c8"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-orange-500 hover:underline font-black"
+                                >
+                                    <span>+${remainingUsd.toFixed(2)} needed</span>
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Benefits Section - Only visible if no PRO access */}
+                {!hasPro && (
                     <div className="pt-16 w-full max-w-xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
                         <div className="text-left space-y-2">
                             <h3 className="text-xl font-black uppercase tracking-tighter text-slate-900 dark:text-white">

@@ -2464,27 +2464,32 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
           {/* Horizontal Tabs (Liquid Glass) */}
           {viewMode === 'Collectibles' && (
-            <div className="flex items-center justify-center overflow-x-auto scrollbar-hide no-scrollbar w-full px-1">
-              <GlassTabs<string>
-                aria-label="Collectibles sections"
-                value={activeTab}
-                onValueChange={(next) => {
-                  setActiveTab(next);
-                  setActiveCollectionId(null);
-                  haptics.trigger('selection');
-                }}
-                size="md"
-                highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
-                className="bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10 shadow-sm"
-                options={tabs.map((tab) => ({
-                  value: tab.id,
-                  label: (
-                    <span className={`text-xs sm:text-sm font-black transition-colors ${activeTab === tab.id ? 'text-white' : 'text-gray-700 dark:text-gray-300 hover:text-orange-500'}`}>
-                      {tab.label}
-                    </span>
-                  ),
-                }))}
-              />
+            <div
+              className="w-full overflow-x-auto overflow-y-hidden scrollbar-hide no-scrollbar py-1.5 px-2"
+              style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}
+            >
+              <div className="w-fit mx-auto">
+                <GlassTabs<string>
+                  aria-label="Collectibles sections"
+                  value={activeTab}
+                  onValueChange={(next) => {
+                    setActiveTab(next);
+                    setActiveCollectionId(null);
+                    haptics.trigger('selection');
+                  }}
+                  size="md"
+                  highlightClassName="bg-orange-500 shadow-md shadow-orange-500/20"
+                  className="bg-gray-100/90 dark:bg-white/[0.06] border border-gray-200/90 dark:border-white/10 shadow-sm [&_[role=radio]]:px-2.5 sm:[&_[role=radio]]:px-3.5"
+                  options={tabs.map((tab) => ({
+                    value: tab.id,
+                    label: (
+                      <span className={`text-xs sm:text-sm font-black transition-colors ${activeTab === tab.id ? 'text-white' : 'text-gray-700 dark:text-gray-300 hover:text-orange-500'}`}>
+                        {tab.label}
+                      </span>
+                    ),
+                  }))}
+                />
+              </div>
             </div>
           )}
 
