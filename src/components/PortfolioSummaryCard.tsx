@@ -54,7 +54,7 @@ export const PortfolioSummaryCard: React.FC<PortfolioSummaryCardProps> = ({ port
     <GlassCard
       blur={8}
       tint={0.78}
-      className="relative w-full rounded-[2.5rem] p-6 md:p-8 transition-all duration-500 group overflow-hidden"
+      className="relative w-full rounded-3xl p-6 md:p-8 transition-all duration-500 group overflow-hidden"
     >
       {/* Ambient background glow */}
       <div className="absolute -top-24 -right-24 w-60 h-60 bg-orange-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-orange-500/20 transition-all duration-700" />

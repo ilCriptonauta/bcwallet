@@ -45,7 +45,7 @@ const LicensePage: React.FC = () => {
             {/* Image Section - Centered 4:3 */}
             <div className="w-full max-w-[550px] relative group mb-16 flex items-center justify-center">
                 <div className="absolute -inset-20 sm:-inset-32 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-brand-orange/30 via-brand-orange/0 to-transparent opacity-100 transition-opacity duration-700" />
-                <div className="relative w-full aspect-[4/3] rounded-[2.5rem] overflow-hidden shadow-[0_48px_80px_-20px_rgba(0,0,0,0.4)] dark:shadow-[0_48px_80px_-20px_rgba(249,115,22,0.2)] bg-[#111] ring-1 ring-white/10 flex items-center justify-center">
+                <div className="relative w-full aspect-[4/3] rounded-3xl overflow-hidden shadow-[0_48px_80px_-20px_rgba(0,0,0,0.4)] dark:shadow-[0_48px_80px_-20px_rgba(249,115,22,0.2)] bg-[#111] ring-1 ring-white/10 flex items-center justify-center">
                     {license ? (
                         <>
                             <NftMedia
@@ -58,7 +58,7 @@ const LicensePage: React.FC = () => {
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
                         </>
                     ) : (
-                        <div className="w-full h-full border-4 border-dashed border-white/10 rounded-[2.5rem] flex flex-col items-center justify-center p-8 space-y-4 bg-white/[0.02]">
+                        <div className="w-full h-full border-4 border-dashed border-white/10 rounded-3xl flex flex-col items-center justify-center p-8 space-y-4 bg-white/[0.02]">
                             <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center">
                                 <Award className="w-8 h-8 text-white/20" />
                             </div>
@@ -72,7 +72,7 @@ const LicensePage: React.FC = () => {
                 {/* Floating Badge */}
                 {license && (
                     <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 z-10">
-                        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-[2rem] shadow-2xl border border-slate-100 dark:border-white/10 animate-bounce cursor-default">
+                        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl shadow-2xl border border-slate-100 dark:border-white/10 animate-bounce cursor-default">
                             <div className="p-2.5 bg-brand-orange rounded-xl shadow-lg shadow-orange-500/20">
                                 <Award className="w-6 h-6 text-white" />
                             </div>
@@ -162,7 +162,7 @@ const LicensePage: React.FC = () => {
                                     desc: "Mint new NFTs and SFTs directly from your dashboard with optimized gas costs."
                                 }
                             ].map((benefit, i) => (
-                                <div key={i} className="flex gap-4 p-5 rounded-[2rem] bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 group hover:border-brand-orange/20 transition-all">
+                                <div key={i} className="flex gap-4 p-5 rounded-3xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 group hover:border-brand-orange/20 transition-all">
                                     <div className="flex-shrink-0 w-12 h-12 rounded-2xl bg-white dark:bg-[#1a1a1a] shadow-sm border border-slate-100 dark:border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform">
                                         {benefit.icon}
                                     </div>

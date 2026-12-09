@@ -727,7 +727,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           <GlassCard
             blur={12}
             tint={0.8}
-            className="w-full rounded-t-[2rem] md:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5"
+            className="w-full rounded-t-3xl md:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5"
           >
             <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
             <button onClick={(e) => openSellModal(e, nft)} className="w-full flex items-center justify-between px-4 py-4 md:px-3 md:py-2.5 rounded-2xl md:rounded-xl text-sm md:text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
@@ -1224,7 +1224,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           </div>
 
           {(collectionDetails || collectionItems.length > 0) && (
-            <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2rem] p-6 space-y-4">
+            <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-3xl p-6 space-y-4">
               {collectionDetails?.description && (
                 <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
                   {collectionDetails.description}
@@ -1357,7 +1357,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             </div>
           )}
           {sftItems.length === 0 && walletAddress && (
-            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-[2.5rem] border-2 border-dashed border-gray-200 dark:border-white/10">
+            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-3xl border-2 border-dashed border-gray-200 dark:border-white/10">
               <Zap className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-4" />
               <p className="text-sm font-bold text-gray-500">No SFTs found in your wallet</p>
             </div>
@@ -1434,7 +1434,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             </div>
           )}
           {displayFolders.length === 0 && walletAddress && (
-            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-[2.5rem] border-2 border-dashed border-gray-200 dark:border-white/10">
+            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-3xl border-2 border-dashed border-gray-200 dark:border-white/10">
               <Folder className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-4" />
               <p className="text-sm font-bold text-gray-500">No collections found</p>
             </div>
@@ -1446,7 +1446,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 <div
                   key={folder.id}
                   onClick={() => handleCollectionClick(folder.id)}
-                  className={`group relative cursor-pointer overflow-hidden rounded-[2rem] bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 ${
+                  className={`group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 ${
                     isFavCollection
                       ? 'border-orange-500/40 dark:border-orange-500/30 shadow-lg shadow-orange-500/5'
                       : 'border-gray-100 dark:border-white/5'
@@ -1482,7 +1482,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                       const zIndex = isTop ? 'z-20' : idx === 0 ? 'z-0' : 'z-10';
                       const opacity = isTop ? 'opacity-100' : 'opacity-40 group-hover:opacity-60';
                       return (
-                        <div key={idx} className={`absolute inset-2 rounded-[1.5rem] overflow-hidden transition-all duration-500 shadow-2xl ${rotation} ${scale} ${zIndex} ${opacity}`}>
+                        <div key={idx} className={`absolute inset-2 rounded-3xl overflow-hidden transition-all duration-500 shadow-2xl ${rotation} ${scale} ${zIndex} ${opacity}`}>
                           <NftMedia
                             src={nft.imageUrl || `https://picsum.photos/seed/${nft.identifier}/200/200`}
                             alt="preview"
@@ -1525,7 +1525,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
           {folderNfts.length === 0 ? (
-            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-[2.5rem] border-2 border-dashed border-gray-200 dark:border-white/10">
+            <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-3xl border-2 border-dashed border-gray-200 dark:border-white/10">
               <Folder className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-4" />
               <p className="text-sm font-bold text-gray-500">This folder is empty. Move items here!</p>
             </div>
@@ -1690,7 +1690,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               </div>
             </div>
             {firebaseFavorites.filter(item => !searchQuery || (item.name && item.name.toLowerCase().includes(searchLower)) || (item.collection && item.collection.toLowerCase().includes(searchLower))).length === 0 ? (
-              <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-[2.5rem] border-2 border-dashed border-gray-200 dark:border-white/10">
+              <div className="text-center py-20 bg-gray-50 dark:bg-white/5 rounded-3xl border-2 border-dashed border-gray-200 dark:border-white/10">
                 <Heart className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-4" />
                 <p className="text-sm font-bold text-gray-500">No favorites yet. Start hearting your NFTs!</p>
               </div>
@@ -1760,7 +1760,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
           </div>
           <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
             {(firebaseFolderContents[activeFolder.id] || []).filter(item => !searchQuery || (item.name && item.name.toLowerCase().includes(searchLower)) || (item.collection && item.collection.toLowerCase().includes(searchLower))).length === 0 ? (
-              <div className="col-span-full text-center py-20 bg-gray-50 dark:bg-white/5 rounded-[2.5rem] border-2 border-dashed border-gray-200 dark:border-white/10">
+              <div className="col-span-full text-center py-20 bg-gray-50 dark:bg-white/5 rounded-3xl border-2 border-dashed border-gray-200 dark:border-white/10">
                 <Folder className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-4" />
                 <p className="text-sm font-bold text-gray-500">{searchQuery ? 'No items match your search.' : 'Folder is empty. Move items here!'}</p>
               </div>
@@ -1837,6 +1837,8 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       .filter((folder) => !deferredSearchQuery || folder.name.toLowerCase().includes(searchLower))
       .slice()
       .sort((a, b) => {
+        if (a.id === 'favorites') return -1;
+        if (b.id === 'favorites') return 1;
         if (folderSortBy === 'AZ') {
           return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
         }
@@ -1914,7 +1916,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               }
               setIsCreateModalOpen(true);
             }}
-            className={`group relative p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-gray-50 dark:bg-[#0a0a0a]/20 border-2 border-dashed flex flex-col items-center justify-center space-y-3 md:space-y-4 transition-all h-full min-h-[220px] md:min-h-[280px] ${firebaseFolders.length >= maxFolders ? 'border-gray-300 dark:border-white/5 opacity-60 cursor-not-allowed' : 'border-gray-200 dark:border-white/10 hover:border-orange-500/50 hover:bg-orange-500/5'}`}
+            className={`group relative p-4 md:p-6 rounded-3xl bg-gray-50 dark:bg-[#0a0a0a]/20 border-2 border-dashed flex flex-col items-center justify-center space-y-3 md:space-y-4 transition-all h-full min-h-[220px] md:min-h-[280px] ${firebaseFolders.length >= maxFolders ? 'border-gray-300 dark:border-white/5 opacity-60 cursor-not-allowed' : 'border-gray-200 dark:border-white/10 hover:border-orange-500/50 hover:bg-orange-500/5'}`}
           >
             <div className={`w-12 h-12 md:w-16 md:h-16 rounded-full bg-white dark:bg-white/5 flex items-center justify-center shadow-lg transition-all ${firebaseFolders.length >= maxFolders ? '' : 'group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white'}`}>
               {firebaseFolders.length >= maxFolders ? <Lock className="w-6 h-6 md:w-8 md:h-8 text-gray-400" /> : <Plus className="w-6 h-6 md:w-8 md:h-8" />}
@@ -1929,11 +1931,17 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             <div
               key={folder.id}
               onClick={() => handleFolderClick(folder)}
-              className={`group relative cursor-pointer overflow-visible p-0 pb-3 md:p-0 md:pb-4 rounded-[2rem] md:rounded-[2.5rem] bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/5 transition-all flex flex-col hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openFolderMenuId === folder.id ? 'z-40' : 'z-0'}`}
+              className={`group relative cursor-pointer overflow-visible p-0 pb-3 md:p-0 md:pb-4 rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all flex flex-col hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${
+                folder.id === 'favorites'
+                  ? FOLDER_LABEL_COLORS[0].borderClass
+                  : folder.labelColor
+                    ? (FOLDER_LABEL_COLORS.find((c) => c.id === folder.labelColor)?.borderClass ?? 'border-gray-100 dark:border-white/5')
+                    : 'border-gray-100 dark:border-white/5'
+              } ${openFolderMenuId === folder.id ? 'z-40' : 'z-0'}`}
             >
 
 
-              <div className="aspect-square bg-gray-50/50 dark:bg-zinc-800/20 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden relative p-2 md:p-4 mb-3 md:mb-4">
+              <div className="aspect-square bg-gray-50/50 dark:bg-zinc-800/20 rounded-3xl overflow-hidden relative p-2 md:p-4 mb-3 md:mb-4">
                 {folder.previewImages.length > 0 ? (
                   folder.previewImages.slice(0, 3).reverse().map((img, idx, arr) => {
                     const isTop = idx === arr.length - 1;
@@ -1943,7 +1951,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     const opacity = isTop ? 'opacity-100' : 'opacity-40 group-hover:opacity-60';
 
                     return (
-                      <div key={idx} className={`absolute inset-2 rounded-[1.5rem] md:rounded-[2rem] overflow-hidden transition-all duration-500 shadow-2xl ${rotation} ${scale} ${zIndex} ${opacity}`}>
+                      <div key={idx} className={`absolute inset-2 rounded-3xl overflow-hidden transition-all duration-500 shadow-2xl ${rotation} ${scale} ${zIndex} ${opacity}`}>
                         <NftMedia
                           src={img.startsWith('http') ? img : `https://picsum.photos/seed/${img}/200/200`}
                           alt="Preview"
@@ -1953,7 +1961,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     );
                   })
                 ) : (
-                  <div className="absolute inset-2 rounded-[1.5rem] md:rounded-[2rem] bg-gray-100/50 dark:bg-white/5 border-2 border-dashed border-gray-200 dark:border-white/10 flex items-center justify-center">
+                  <div className="absolute inset-2 rounded-3xl bg-gray-100/50 dark:bg-white/5 border-2 border-dashed border-gray-200 dark:border-white/10 flex items-center justify-center">
                     <Folder className="w-6 h-6 md:w-8 md:h-8 text-gray-300 dark:text-white/20" />
                   </div>
                 )}
@@ -2013,7 +2021,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                         <>
                           <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenFolderMenuId(null); }} />
                           <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="fixed bottom-0 left-0 right-0 z-[70] w-full animate-in slide-in-from-bottom-full duration-300">
-                            <GlassCard blur={12} tint={0.8} className="w-full rounded-t-[2rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                            <GlassCard blur={12} tint={0.8} className="w-full rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
                               <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-5 md:hidden" />
 
                               {/* PRO Folder Label Color Picker */}
@@ -2028,7 +2036,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="grid grid-cols-4 gap-3 place-items-center">
                                   {FOLDER_LABEL_COLORS.map((color) => {
                                     const isSelected = activeColorId === color.id;
                                     return (
@@ -2039,10 +2047,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                                         title={hasProAccess ? color.label : `${color.label} (PRO)`}
                                         aria-label={`Set label color ${color.label}`}
                                         className={`w-10 h-10 rounded-full ${color.swatchClass} flex items-center justify-center shadow-md transition-all active:scale-90 ${
-                                          isSelected ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900 ring-white dark:ring-white scale-110' : 'opacity-85 hover:opacity-100'
+                                          isSelected ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900 ring-gray-900 dark:ring-white scale-110' : 'opacity-85 hover:opacity-100'
                                         } ${!hasProAccess ? 'opacity-50' : ''}`}
                                       >
-                                        {isSelected && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                                        {isSelected && <Check className={`w-4 h-4 ${color.checkClass} stroke-[3]`} />}
                                       </button>
                                     );
                                   })}
@@ -2076,7 +2084,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center justify-between gap-1.5">
+                              <div className="grid grid-cols-4 gap-2 place-items-center">
                                 {FOLDER_LABEL_COLORS.map((color) => {
                                   const isSelected = activeColorId === color.id;
                                   return (
@@ -2090,7 +2098,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                                         isSelected ? 'ring-2 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900 ring-gray-900 dark:ring-white scale-110' : 'opacity-85 hover:opacity-100'
                                       } ${!hasProAccess ? 'opacity-50' : ''}`}
                                     >
-                                      {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                                      {isSelected && <Check className={`w-3 h-3 ${color.checkClass} stroke-[3]`} />}
                                     </button>
                                   );
                                 })}
@@ -2710,7 +2718,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       {folderToDelete && (
         <div className="fixed inset-0 z-[260] flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-xl" onClick={() => setFolderToDelete(null)} />
-          <GlassCard blur={12} tint={0.78} className="relative w-full max-w-sm rounded-[2rem] p-6 space-y-5 text-center animate-in zoom-in-95 duration-200">
+          <GlassCard blur={12} tint={0.78} className="relative w-full max-w-sm rounded-3xl p-6 space-y-5 text-center animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6 text-red-500" />
             </div>

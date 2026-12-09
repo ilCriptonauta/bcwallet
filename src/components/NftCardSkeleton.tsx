@@ -10,7 +10,7 @@ export const NftCardSkeleton: React.FC<NftCardSkeletonProps> = ({ count = 6 }) =
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="relative aspect-square rounded-[2rem] bg-gray-200/80 dark:bg-white/5 border border-gray-200/50 dark:border-white/10 overflow-hidden animate-pulse flex flex-col justify-end p-4 shadow-sm"
+          className="relative aspect-square rounded-3xl bg-gray-200/80 dark:bg-white/5 border border-gray-200/50 dark:border-white/10 overflow-hidden animate-pulse flex flex-col justify-end p-4 shadow-sm"
         >
           {/* Shimmer overlay */}
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 dark:via-white/5 to-transparent animate-shimmer" />

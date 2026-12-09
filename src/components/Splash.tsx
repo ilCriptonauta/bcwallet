@@ -35,7 +35,7 @@ const Splash: React.FC<SplashProps> = ({ onLogin }) => {
             <img
               src="/bacon-icon.png"
               alt="Bacon Logo"
-              className="relative w-40 h-40 sm:w-48 sm:h-48 rounded-[2.25rem] sm:rounded-[2.5rem] object-cover shadow-2xl shadow-brand-orange/40 group-hover:scale-105 transition-transform duration-700"
+              className="relative w-40 h-40 sm:w-48 sm:h-48 rounded-3xl object-cover shadow-2xl shadow-brand-orange/40 group-hover:scale-105 transition-transform duration-700"
             />
           </div>
 

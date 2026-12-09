@@ -67,14 +67,14 @@ export const NftDetailModal: React.FC<NftDetailModalProps> = memo(({
     <div className="fixed inset-0 z-[300] flex items-end md:items-center justify-center p-0 md:p-10 animate-in fade-in duration-400 overscroll-contain" style={{ touchAction: 'none' }}>
       <div className="absolute inset-0 bg-black/75 md:bg-black/80 backdrop-blur-md md:backdrop-blur-2xl" onClick={onClose}></div>
 
-      <GlassCard blur={14} tint={0.86} className="relative w-full max-w-5xl rounded-t-[2.5rem] md:rounded-[3rem] overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[100dvh] md:h-[75vh] max-h-[100dvh]" style={{ touchAction: 'auto' }}>
+      <GlassCard blur={14} tint={0.86} className="relative w-full max-w-5xl rounded-t-3xl md:rounded-3xl overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[100dvh] md:h-[75vh] max-h-[100dvh]" style={{ touchAction: 'auto' }}>
         {/* Mobile Drag Indicator */}
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full md:hidden z-50 pointer-events-none"></div>
 
         {/* Close Button Mobile */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-50 p-2.5 bg-black/50 backdrop-blur-xl rounded-full text-white hover:bg-orange-500 transition-all md:hidden active:scale-95"
+          className="absolute top-4 right-4 z-50 w-10 h-10 inline-flex items-center justify-center bg-black/50 backdrop-blur-xl rounded-full text-white hover:bg-orange-500 transition-all md:hidden active:scale-95"
         >
           <X className="w-5 h-5" />
         </button>
@@ -88,7 +88,7 @@ export const NftDetailModal: React.FC<NftDetailModalProps> = memo(({
               alt={selectedItem.name || ''}
               mimeType={selectedItem.mimeType}
               thumbnailFallback={selectedItem.thumbnailUrl || undefined}
-              className="max-w-full max-h-full w-auto h-auto object-contain xl:object-cover rounded-xl md:rounded-[2rem] drop-shadow-2xl transition-transform duration-700 group-hover:scale-105"
+              className="max-w-full max-h-full w-auto h-auto object-contain xl:object-cover rounded-xl md:rounded-3xl drop-shadow-2xl transition-transform duration-700 group-hover:scale-105"
             />
           </div>
           <div className="absolute bottom-10 left-10 right-10 z-20 hidden md:block opacity-0 group-hover:opacity-100 transition-all translate-y-4 group-hover:translate-y-0 duration-500">
@@ -142,7 +142,7 @@ export const NftDetailModal: React.FC<NftDetailModalProps> = memo(({
               </div>
               <button
                 onClick={onClose}
-                className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all hidden md:block"
+                className="w-10 h-10 rounded-full items-center justify-center bg-gray-100/80 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all active:scale-95 hidden md:inline-flex shrink-0"
               >
                 <X className="w-6 h-6" />
               </button>

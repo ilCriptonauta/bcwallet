@@ -222,7 +222,7 @@ export const ListedGrid: React.FC<ListedGridProps> = memo(({
                             <GlassCard
                               blur={12}
                               tint={0.82}
-                              className="w-full rounded-t-[2rem] md:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5"
+                              className="w-full rounded-t-3xl md:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:p-1.5"
                             >
                               <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-5 md:hidden" />
 

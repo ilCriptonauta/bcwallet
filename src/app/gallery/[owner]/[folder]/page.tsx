@@ -188,7 +188,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
     return (
       <div className="min-h-[100dvh] bg-[#0c0c0e] flex items-center justify-center px-4">
         <div className="flex flex-col items-center gap-6 text-center max-w-sm">
-          <div className="w-20 h-20 rounded-[2rem] bg-white/5 border border-white/10 flex items-center justify-center">
+          <div className="w-20 h-20 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center">
             <Folder className="w-10 h-10 text-white/20" />
           </div>
           <div className="space-y-2">
@@ -321,7 +321,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
                   setSelectedNft(item);
                   setIdCopied(false);
                 }}
-                className="group relative aspect-square bg-white/5 rounded-2xl md:rounded-[2rem] overflow-hidden cursor-pointer border border-white/10 hover:border-orange-500/50 transition-all duration-500 shadow-xl"
+                className="group relative aspect-square bg-white/5 rounded-2xl md:rounded-3xl overflow-hidden cursor-pointer border border-white/10 hover:border-orange-500/50 transition-all duration-500 shadow-xl"
               >
                 <NftMedia
                   src={item.imageUrl || `https://picsum.photos/seed/${item.identifier}/400/400`}
@@ -381,7 +381,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
           <GlassCard
             blur={14}
             tint={0.86}
-            className="relative w-full max-w-4xl rounded-t-[2.5rem] md:rounded-[2.5rem] overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[92dvh] md:h-[75vh] max-h-[100dvh]"
+            className="relative w-full max-w-4xl rounded-t-3xl md:rounded-3xl overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-10 duration-500 flex flex-col md:flex-row h-[92dvh] md:h-[75vh] max-h-[100dvh]"
             style={{ touchAction: 'auto' }}
           >
             {/* Mobile Drag Indicator */}
@@ -390,7 +390,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
             {/* Close Button (Mobile) */}
             <button
               onClick={() => setSelectedNft(null)}
-              className="absolute top-4 right-4 z-50 p-2.5 bg-black/50 backdrop-blur-xl rounded-full text-white hover:bg-orange-500 transition-all md:hidden active:scale-95"
+              className="absolute top-4 right-4 z-50 w-10 h-10 inline-flex items-center justify-center bg-black/50 backdrop-blur-xl rounded-full text-white hover:bg-orange-500 transition-all md:hidden active:scale-95"
             >
               <X className="w-5 h-5" />
             </button>
@@ -404,7 +404,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
                   alt={selectedNft.name}
                   mimeType={selectedNft.mimeType}
                   thumbnailFallback={selectedNft.thumbnailUrl || undefined}
-                  className="max-w-full max-h-full w-auto h-auto object-contain xl:object-cover rounded-xl md:rounded-[2rem] drop-shadow-2xl transition-transform duration-700 group-hover:scale-105"
+                  className="max-w-full max-h-full w-auto h-auto object-contain xl:object-cover rounded-xl md:rounded-3xl drop-shadow-2xl transition-transform duration-700 group-hover:scale-105"
                   loading="eager"
                 />
               </div>
@@ -452,7 +452,7 @@ export default function GalleryPage({ params }: { params: Promise<PageParams> })
                   {/* Close (Desktop) */}
                   <button
                     onClick={() => setSelectedNft(null)}
-                    className="p-3 bg-white/5 rounded-2xl text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all max-md:hidden block"
+                    className="w-10 h-10 rounded-full items-center justify-center bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all active:scale-95 max-md:hidden inline-flex shrink-0"
                   >
                     <X className="w-6 h-6" />
                   </button>

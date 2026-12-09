@@ -666,7 +666,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
       {mintSuccessData && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setMintSuccessData(null)}></div>
-          <GlassCard blur={14} tint={0.84} className="relative w-full max-w-lg rounded-[2.5rem] p-10 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
+          <GlassCard blur={14} tint={0.84} className="relative w-full max-w-lg rounded-3xl p-10 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mb-6">
               <Check className="w-10 h-10 text-green-500" />
             </div>
@@ -731,7 +731,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
               }
               setModalType(tool.id as ModalType);
             }}
-            className={`group relative p-10 rounded-[2.5rem] bg-white dark:bg-zinc-900 border transition-all overflow-hidden ${hasProAccess
+            className={`group relative p-10 rounded-3xl bg-white dark:bg-zinc-900 border transition-all overflow-hidden ${hasProAccess
               ? "border-slate-200 dark:border-white/5 cursor-pointer hover:shadow-2xl hover:shadow-brand-orange/10 hover:-translate-y-2 active:scale-[0.98]"
               : "border-slate-100 dark:border-white/[0.02] cursor-not-allowed opacity-80"
               }`}
@@ -783,7 +783,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
           </div>
 
           {!isFetchingCollections && userCollections.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 rounded-[2rem] border-2 border-dashed border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-center gap-4">
+            <div className="flex flex-col items-center justify-center py-16 rounded-3xl border-2 border-dashed border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-center gap-4">
               <Layers className="w-10 h-10 text-slate-300 dark:text-white/20" />
               <p className="text-sm font-bold text-slate-400">No collections yet. Create your first one above!</p>
             </div>
@@ -849,11 +849,11 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
       {modalType === 'collection_details' && (
         <div className="fixed inset-0 z-[200] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={handleCloseModal}></div>
-          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-4xl rounded-t-[2.5rem] md:rounded-t-[3rem] min-h-[50vh] animate-in slide-in-from-bottom-full duration-300 max-h-[92vh] flex flex-col pt-8 px-6 md:px-10 pb-10">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-4xl rounded-t-3xl min-h-[50vh] animate-in slide-in-from-bottom-full duration-300 max-h-[92vh] flex flex-col pt-8 px-6 md:px-10 pb-10">
 
             <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 dark:bg-white/20 rounded-full z-50 pointer-events-none md:hidden"></div>
 
-            <button onClick={handleCloseModal} className="absolute z-20 transition-all hover:scale-110 active:scale-95 top-6 right-6 p-2.5 bg-gray-100 dark:bg-white/5 rounded-full text-gray-500 hover:bg-brand-orange hover:text-white">
+            <button onClick={handleCloseModal} className="absolute z-20 top-6 right-6 w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 text-gray-400 hover:bg-brand-orange hover:text-white transition-all active:scale-95">
               <X className="w-5 h-5" />
             </button>
 
@@ -961,7 +961,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
       {(modalType === 'collection' || modalType === 'asset') && (
         <div className="fixed inset-0 z-[200] flex items-end md:items-center justify-center p-0 md:p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={handleCloseModal}></div>
-          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-2xl rounded-t-[2.5rem] md:rounded-[2.5rem] max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-2xl rounded-t-3xl md:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
             <div className="shrink-0 flex items-center justify-between gap-3 px-6 pt-6 pb-4 md:px-10 md:pt-8 md:pb-5 border-b border-gray-200/60 dark:border-white/10">
               <h2 className="text-2xl md:text-3xl font-black flex items-center gap-3 dark:text-white">
                 {modalType === 'collection' ? (
@@ -979,7 +979,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                     Clear Draft
                   </button>
                 )}
-                <button onClick={handleCloseModal} className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all active:scale-90"><X className="w-5 h-5" /></button>
+                <button onClick={handleCloseModal} className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 hover:bg-gray-200/80 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all active:scale-95 shrink-0"><X className="w-5 h-5" /></button>
               </div>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-hide p-6 md:p-10 pt-6 md:pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
@@ -1046,7 +1046,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                       onDragLeave={onDragLeave}
                       onDrop={onDrop}
                       onClick={() => fileInputRef.current?.click()}
-                      className={`relative group h-72 rounded-[2.5rem] border-2 border-dashed transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden ${isDragging
+                      className={`relative group h-72 rounded-3xl border-2 border-dashed transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden ${isDragging
                         ? 'border-brand-yellow bg-brand-yellow/10 scale-[1.02]'
                         : imagePreview
                           ? 'border-white/5 bg-black/20'
@@ -1076,7 +1076,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                         </>
                       ) : (
                         <div className="text-center space-y-4 pointer-events-none">
-                          <div className="w-20 h-20 rounded-[2rem] bg-slate-100 dark:bg-white/5 mx-auto flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 box-content p-2">
+                          <div className="w-20 h-20 rounded-3xl bg-slate-100 dark:bg-white/5 mx-auto flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 box-content p-2">
                             <Upload className="w-10 h-10 text-brand-yellow" />
                           </div>
                           <div>
@@ -1484,11 +1484,11 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
             className="absolute inset-0 bg-black/70 backdrop-blur-md"
             onClick={() => setShowSetRoleModal(false)}
           />
-          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-lg rounded-t-3xl md:rounded-3xl max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-hide p-8 pb-[calc(2rem+env(safe-area-inset-bottom))]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
             <button
               onClick={() => setShowSetRoleModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all z-20"
+              className="absolute top-6 right-6 w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 hover:bg-gray-200/80 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all active:scale-95 z-20"
             >
               <X className="w-5 h-5" />
             </button>

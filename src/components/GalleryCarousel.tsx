@@ -120,7 +120,7 @@ const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ items, onItemClick })
         {/* Carousel Container */}
         <div
           ref={containerRef}
-          className="relative w-full max-w-md aspect-square overflow-hidden rounded-3xl md:rounded-[2rem] bg-black/20 backdrop-blur-sm border border-white/10 shadow-2xl shadow-black/30 cursor-pointer"
+          className="relative w-full max-w-md aspect-square overflow-hidden rounded-3xl bg-black/20 backdrop-blur-sm border border-white/10 shadow-2xl shadow-black/30 cursor-pointer"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onClick={handleItemClick}

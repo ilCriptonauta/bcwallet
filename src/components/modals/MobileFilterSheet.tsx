@@ -63,7 +63,7 @@ export const MobileFilterSheet: React.FC<MobileFilterSheetProps> = memo(({
       <GlassCard
         blur={14}
         tint={0.86}
-        className="relative w-full max-w-lg rounded-t-[2.5rem] max-h-[85dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full duration-300"
+        className="relative w-full max-w-lg rounded-t-3xl max-h-[85dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full duration-300"
       >
         {/* Drag Indicator */}
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300/70 dark:bg-white/20 rounded-full z-20 pointer-events-none" />
@@ -98,7 +98,7 @@ export const MobileFilterSheet: React.FC<MobileFilterSheetProps> = memo(({
             <button
               type="button"
               onClick={onClose}
-              className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 active:scale-90 transition-all"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 hover:bg-gray-200/80 dark:hover:bg-white/10 text-gray-400 active:scale-95 transition-all shrink-0"
               aria-label="Close filters"
             >
               <X className="w-5 h-5" />

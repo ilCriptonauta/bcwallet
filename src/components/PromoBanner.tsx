@@ -45,7 +45,7 @@ const PromoBanner: React.FC<PromoBannerProps> = ({ onUpgrade }) => {
 
   return (
     <div className="mt-24 px-4 sm:px-0">
-      <div className="relative group overflow-hidden rounded-[2.5rem] bg-gradient-to-r from-orange-600 to-yellow-500 p-8 md:p-12 shadow-2xl shadow-orange-500/30 transition-transform duration-500 hover:scale-[1.01]">
+      <div className="relative group overflow-hidden rounded-3xl bg-gradient-to-r from-orange-600 to-yellow-500 p-8 md:p-12 shadow-2xl shadow-orange-500/30 transition-transform duration-500 hover:scale-[1.01]">
         {/* Background Decor */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full blur-2xl translate-y-1/2 -translate-x-1/2 pointer-events-none" />
@@ -88,11 +88,11 @@ const PromoBanner: React.FC<PromoBannerProps> = ({ onUpgrade }) => {
       {isModalOpen && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 animate-in fade-in duration-300">
           <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" onClick={() => !isProcessing && setIsModalOpen(false)}></div>
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#1a1a1a] rounded-[2.5rem] shadow-2xl border border-gray-100 dark:border-white/10 p-8 md:p-10 animate-in zoom-in-95 duration-300">
+          <div className="relative w-full max-w-lg bg-white dark:bg-[#1a1a1a] rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 p-8 md:p-10 animate-in zoom-in-95 duration-300">
             <button
               onClick={() => setIsModalOpen(false)}
               disabled={isProcessing}
-              className="absolute top-6 right-6 p-2 text-gray-400 hover:text-orange-500 transition-colors disabled:opacity-50"
+              className="absolute top-6 right-6 w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 text-gray-400 hover:text-orange-500 hover:bg-orange-500/10 transition-all active:scale-95 disabled:opacity-50"
             >
               <X className="w-6 h-6" />
             </button>
@@ -134,7 +134,7 @@ const PromoBanner: React.FC<PromoBannerProps> = ({ onUpgrade }) => {
                 href="https://oox.art/marketplace/collections/BCNPASS-40e72d"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-5 bg-gradient-to-r from-orange-500 to-yellow-500 text-gray-900 font-black rounded-[2rem] shadow-2xl shadow-orange-500/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center space-x-3"
+                className="w-full py-5 bg-gradient-to-r from-orange-500 to-yellow-500 text-gray-900 font-black rounded-3xl shadow-2xl shadow-orange-500/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center space-x-3"
               >
                 <Wallet className="w-5 h-5" />
                 <span>Buy Bacon PASS on OOX</span>

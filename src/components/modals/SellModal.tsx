@@ -171,7 +171,7 @@ export const SellModal: React.FC<SellModalProps> = ({
   return (
     <div className="fixed inset-0 z-[250] flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-300 overscroll-contain" style={{ touchAction: 'none' }}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-xl" onClick={onClose}></div>
-      <GlassCard blur={14} tint={0.84} className="relative w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
+      <GlassCard blur={14} tint={0.84} className="relative w-full max-w-lg rounded-t-3xl md:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
         {/* Mobile Drag Indicator */}
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-200 dark:bg-white/10 rounded-full md:hidden z-20 pointer-events-none" />
         <div
@@ -196,7 +196,7 @@ export const SellModal: React.FC<SellModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-3 hover:bg-gray-100 dark:hover:bg-white/5 rounded-2xl transition-all">
+          <button onClick={onClose} className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 hover:bg-gray-200/80 dark:hover:bg-white/10 transition-all active:scale-95 shrink-0">
             <X className="w-5 h-5 text-gray-400" />
           </button>
         </div>
@@ -242,7 +242,7 @@ export const SellModal: React.FC<SellModalProps> = ({
         </div>
 
         <div className="grid grid-cols-1 gap-4 mb-6">
-          <div className="p-6 rounded-[2rem] bg-orange-500/5 border border-orange-500/10 relative overflow-hidden group">
+          <div className="p-6 rounded-3xl bg-orange-500/5 border border-orange-500/10 relative overflow-hidden group">
             <div className="absolute -right-8 -top-8 w-24 h-24 bg-orange-500/5 rounded-full blur-2xl group-hover:bg-orange-500/10 transition-colors" />
 
             <div className="flex items-center justify-between mb-6">

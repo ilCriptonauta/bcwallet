@@ -67,7 +67,7 @@ export const MultiBurnModal: React.FC<MultiBurnModalProps> = ({
       <GlassCard
         blur={14}
         tint={0.84}
-        className="relative w-full max-w-xl rounded-t-[2.5rem] md:rounded-[2.5rem] border-red-500/20 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300 max-h-[90dvh] flex flex-col overflow-hidden"
+        className="relative w-full max-w-xl rounded-t-3xl md:rounded-3xl border-red-500/20 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300 max-h-[90dvh] flex flex-col overflow-hidden"
         style={{ touchAction: 'auto' }}
       >
         {/* Mobile Drag Bar */}
@@ -86,7 +86,7 @@ export const MultiBurnModal: React.FC<MultiBurnModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2.5 hover:bg-gray-100 dark:hover:bg-white/5 rounded-2xl transition-all">
+          <button onClick={onClose} className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-gray-100/80 dark:bg-white/5 hover:bg-gray-200/80 dark:hover:bg-white/10 transition-all active:scale-95 shrink-0">
             <X className="w-5 h-5 text-gray-400" />
           </button>
         </div>
