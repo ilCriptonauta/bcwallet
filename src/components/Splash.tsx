@@ -41,7 +41,10 @@ const Splash: React.FC<SplashProps> = ({ onLogin }) => {
 
           {/* Name */}
           <div className="text-center">
-            <h1 className="text-5xl sm:text-6xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
+            <h1
+              data-text="Bacon Wallet"
+              className="liquid-glass-title text-5xl sm:text-6xl font-black tracking-tighter select-none"
+            >
               Bacon Wallet
             </h1>
             <p className="text-brand-orange font-bold uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[10px] sm:text-xs mt-3 opacity-80 max-w-sm mx-auto leading-relaxed">

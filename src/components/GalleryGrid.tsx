@@ -64,9 +64,9 @@ export const GalleryGrid: React.FC<GalleryGridProps> = memo(({
             onTouchStart={(e) => startLongPress(nft, e)}
             onTouchMove={handleTouchMove}
             onTouchEnd={clearLongPress}
-            className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+            className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${isMenuOpen ? 'z-40' : 'z-0'} ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
           >
-            <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
+            <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
               {isSelected && (
                 <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                   <Zap className="w-3 h-3 text-white fill-current" />

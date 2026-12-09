@@ -961,23 +961,28 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
       {(modalType === 'collection' || modalType === 'asset') && (
         <div className="fixed inset-0 z-[200] flex items-end md:items-center justify-center p-0 md:p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={handleCloseModal}></div>
-          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-2xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-8 md:p-10 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[92vh] overflow-y-auto custom-scrollbar">
-            {modalType === 'asset' && (assetForm.name || assetForm.mediaUrl || imagePreview) && (
-              <button
-                onClick={clearAssetDraft}
-                className="absolute top-4 right-14 md:top-6 md:right-16 px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-full text-[10px] font-black uppercase tracking-widest transition-all focus:outline-none z-20"
-              >
-                Clear Draft
-              </button>
-            )}
-            <button onClick={handleCloseModal} className="absolute top-4 right-4 md:top-6 md:right-6 p-2 text-slate-400 hover:text-brand-orange transition-colors z-20 active:scale-90"><X /></button>
-            <h2 className="text-3xl font-black mb-8 flex items-center gap-3 sticky top-0 bg-white dark:bg-zinc-900 z-10 py-2">
-              {modalType === 'collection' ? (
-                <><Layers className="text-brand-orange" /><span>New Collection</span></>
-              ) : (
-                <><Diamond className="text-brand-yellow" /><span>Mint New Asset</span></>
-              )}
-            </h2>
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-2xl rounded-t-[2.5rem] md:rounded-[2.5rem] max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
+            <div className="shrink-0 flex items-center justify-between gap-3 px-6 pt-6 pb-4 md:px-10 md:pt-8 md:pb-5 border-b border-gray-200/60 dark:border-white/10">
+              <h2 className="text-2xl md:text-3xl font-black flex items-center gap-3 dark:text-white">
+                {modalType === 'collection' ? (
+                  <><Layers className="text-brand-orange shrink-0" /><span>New Collection</span></>
+                ) : (
+                  <><Diamond className="text-brand-yellow shrink-0" /><span>Mint New Asset</span></>
+                )}
+              </h2>
+              <div className="flex items-center gap-2 shrink-0">
+                {modalType === 'asset' && (assetForm.name || assetForm.mediaUrl || imagePreview) && (
+                  <button
+                    onClick={clearAssetDraft}
+                    className="px-3.5 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-full text-[10px] font-black uppercase tracking-widest transition-all focus:outline-none"
+                  >
+                    Clear Draft
+                  </button>
+                )}
+                <button onClick={handleCloseModal} className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all active:scale-90"><X className="w-5 h-5" /></button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-hide p-6 md:p-10 pt-6 md:pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
 
             {modalType === 'collection' ? (
               <div className="space-y-6">
@@ -1467,6 +1472,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 )}
               </div>
             )}
+            </div>
           </GlassCard>
         </div>
       )}
@@ -1478,12 +1484,13 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
             className="absolute inset-0 bg-black/70 backdrop-blur-md"
             onClick={() => setShowSetRoleModal(false)}
           />
-          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-8 animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300 max-h-[85vh] overflow-y-auto custom-scrollbar">
+          <GlassCard blur={14} tint={0.85} className="relative w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-full md:zoom-in-95 md:slide-in-from-bottom-0 duration-300">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-hide p-8 pb-[calc(2rem+env(safe-area-inset-bottom))]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
             <button
               onClick={() => setShowSetRoleModal(false)}
-              className="absolute top-6 right-6 text-slate-400 hover:text-brand-orange transition-colors z-20"
+              className="absolute top-6 right-6 p-2 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/10 text-slate-400 hover:text-brand-orange transition-all z-20"
             >
-              <X />
+              <X className="w-5 h-5" />
             </button>
 
             {/* Header */}
@@ -1584,6 +1591,7 @@ const ToolsPage: React.FC<ToolsPageProps> = ({ isFullVersion }) => {
                 })}
               </div>
             )}
+            </div>
           </GlassCard>
         </div>
       )}

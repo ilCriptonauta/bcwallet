@@ -27,12 +27,28 @@ export interface SelectedItem {
   ooxListing?: OoxListedItem;
 }
 
+export type FolderLabelColorId = 'orange' | 'blue' | 'emerald' | 'purple' | 'rose';
+
+export const FOLDER_LABEL_COLORS: {
+  id: FolderLabelColorId;
+  label: string;
+  badgeClass: string;
+  swatchClass: string;
+}[] = [
+  { id: 'orange', label: 'Orange', badgeClass: 'bg-orange-500 text-white', swatchClass: 'bg-orange-500' },
+  { id: 'blue', label: 'Blue', badgeClass: 'bg-blue-500 text-white', swatchClass: 'bg-blue-500' },
+  { id: 'emerald', label: 'Emerald', badgeClass: 'bg-emerald-500 text-white', swatchClass: 'bg-emerald-500' },
+  { id: 'purple', label: 'Purple', badgeClass: 'bg-purple-500 text-white', swatchClass: 'bg-purple-500' },
+  { id: 'rose', label: 'Rose', badgeClass: 'bg-rose-500 text-white', swatchClass: 'bg-rose-500' },
+];
+
 export interface UserFolder {
   id: number | string;
   name: string;
   description?: string;
   itemCount: number;
   previewImages: string[];
+  labelColor?: FolderLabelColorId;
 }
 
 export interface TabSystemProps {

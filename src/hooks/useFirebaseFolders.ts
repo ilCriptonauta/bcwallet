@@ -13,6 +13,7 @@ import {
     updateDoc
 } from 'firebase/firestore';
 import { type NormalizedNft } from '@/helpers';
+import type { FolderLabelColorId } from '@/components/tab/types';
 
 export interface UserFolder {
     id: string;
@@ -20,6 +21,7 @@ export interface UserFolder {
     description?: string;
     itemCount: number;
     previewImages: string[];
+    labelColor?: FolderLabelColorId;
 }
 
 export interface UserPreferences {
@@ -78,7 +80,8 @@ export const useFirebaseFolders = (walletAddress: string | undefined) => {
                     name: data.name,
                     description: data.description,
                     itemCount: (data.items || []).length,
-                    previewImages: (data.items || []).slice(0, 4).map((item: NormalizedNft) => item.imageUrl || item.identifier)
+                    previewImages: (data.items || []).slice(0, 4).map((item: NormalizedNft) => item.imageUrl || item.identifier),
+                    labelColor: data.labelColor,
                 });
                 contentsData[doc.id] = data.items || [];
             });
@@ -389,6 +392,21 @@ export const useFirebaseFolders = (walletAddress: string | undefined) => {
         }
     };
 
+    const setFolderLabelColor = async (folderId: string, labelColor: FolderLabelColorId) => {
+        if (!walletAddress || folderId === 'favorites' || folderId.startsWith('temp-')) return;
+        const previousColor = folders.find(f => f.id === folderId)?.labelColor;
+
+        setFolders(prev => prev.map(f => f.id === folderId ? { ...f, labelColor } : f));
+
+        try {
+            const folderRef = doc(db, 'users', walletAddress, 'folders', folderId);
+            await updateDoc(folderRef, { labelColor });
+        } catch (err) {
+            setFolders(prev => prev.map(f => f.id === folderId ? { ...f, labelColor: previousColor } : f));
+            console.error('Firebase setFolderLabelColor error:', err);
+        }
+    };
+
     const reconcileOwnedNfts = async (ownedIdentifiers: Set<string>) => {
         if (!walletAddress || loading || ownedIdentifiers.size === 0) return;
 
@@ -426,5 +444,5 @@ export const useFirebaseFolders = (walletAddress: string | undefined) => {
         }
     };
 
-    return { folders, folderContents, favorites, favoriteCollections, isPro, preferences, loading, createFolder, deleteFolder, addItemToFolder, addItemsToFolder, removeItemFromFolder, removeItemsFromFolder, toggleFavorite, toggleFavoriteCollection, updatePreferences, setFolderCover, reconcileOwnedNfts };
+    return { folders, folderContents, favorites, favoriteCollections, isPro, preferences, loading, createFolder, deleteFolder, addItemToFolder, addItemsToFolder, removeItemFromFolder, removeItemsFromFolder, toggleFavorite, toggleFavoriteCollection, updatePreferences, setFolderCover, setFolderLabelColor, reconcileOwnedNfts };
 };

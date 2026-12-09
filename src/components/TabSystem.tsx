@@ -19,6 +19,7 @@ import { NftCardSkeleton } from './NftCardSkeleton';
 import { BurnModal } from './modals/BurnModal';
 import { SellModal } from './modals/SellModal';
 import { ChangePriceModal } from './modals/ChangePriceModal';
+import { MobileFilterSheet } from './modals/MobileFilterSheet';
 import { MultiSellModal } from './modals/MultiSellModal';
 import { MultiSendModal } from './modals/MultiSendModal';
 import { MultiBurnModal } from './modals/MultiBurnModal';
@@ -37,6 +38,8 @@ import {
   type SelectedItem, 
   type UserFolder, 
   type TabSystemProps, 
+  FOLDER_LABEL_COLORS,
+  type FolderLabelColorId,
   OOX_CONTRACT_ADDRESS, 
   OOX_PAYMENT_TOKENS 
 } from './tab/types';
@@ -100,14 +103,17 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     toggleFavoriteCollection: fbToggleFavoriteCollection,
     updatePreferences: fbUpdatePreferences,
     setFolderCover: fbSetFolderCover,
+    setFolderLabelColor: fbSetFolderLabelColor,
     reconcileOwnedNfts: fbReconcileOwnedNfts
   } = useFirebaseFolders(walletAddress);
 
-  const [filterType, setFilterType] = useState<'ALL' | 'NFT' | 'SFT' | 'LISTED'>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | 'NFT' | 'SFT'>('ALL');
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const selectedNftIds = useMemo(() => new Set(selectedNfts.map((n) => n.identifier)), [selectedNfts]);
   const favoriteNftIds = useMemo(() => new Set(firebaseFavorites.map((f) => f.identifier)), [firebaseFavorites]);
   const favoriteCollectionIds = useMemo(() => new Set(firebaseFavoriteCollections), [firebaseFavoriteCollections]);
   const [sortBy, setSortBy] = useState<'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR'>('DEFAULT');
+  const [folderSortBy, setFolderSortBy] = useState<'DEFAULT' | 'AZ' | 'COLOR' | 'COUNT' | 'VALUE'>('DEFAULT');
   const [selectedCollectionFilter, setSelectedCollectionFilter] = useState<string | null>(null);
   const [toastNotice, setToastNotice] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
   const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
@@ -193,7 +199,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     chainId: network?.chainId,
     apiAddress: network?.apiAddress,
     marketplaceContract: OOX_CONTRACT_ADDRESS,
-    enabled: filterType === 'LISTED' && viewMode === 'Collectibles',
+    enabled: activeTab === 'Listed' && viewMode === 'Collectibles',
   });
 
   const portfolio = usePortfolioTracker(nftsQuery.items, walletAddress);
@@ -314,7 +320,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   // No longer needed: local localStorage effects removed since we use Firebase real-time sync.
 
   // Lock body scroll when any modal is open (prevents iOS scroll-through)
-  const isAnyModalOpen = !!(selectedItem || isSendModalOpen || isSellModalOpen || isChangePriceModalOpen || isBurnModalOpen || isMoveModalOpen || isCreateModalOpen || isShareModalOpen || isRemoveConfirmationOpen || isMultiSellModalOpen || isMultiSendModalOpen || isMultiBurnModalOpen);
+  const isAnyModalOpen = !!(selectedItem || isSendModalOpen || isSellModalOpen || isChangePriceModalOpen || isMobileFilterOpen || isBurnModalOpen || isMoveModalOpen || isCreateModalOpen || isShareModalOpen || isRemoveConfirmationOpen || isMultiSellModalOpen || isMultiSendModalOpen || isMultiBurnModalOpen);
   useEffect(() => {
     if (isAnyModalOpen) {
       const scrollY = window.scrollY;
@@ -657,7 +663,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   const tabs: { id: string; label: string }[] = [
     { id: 'Overview', label: 'Overview' },
     { id: 'Collections', label: 'Collections' },
-    { id: 'SFTs', label: 'SFTs' },
+    { id: 'Listed', label: 'Listed' },
     { id: 'favorites', label: 'Favorites' }
   ];
 
@@ -1007,7 +1013,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
 
 
   const renderCollectibles = () => {
-    if (filterType === 'LISTED') {
+    if (activeTab === 'Listed') {
       return (
         <ListedGrid
           listings={ooxListings.listings}
@@ -1280,9 +1286,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 onTouchStart={(e) => startLongPress(nft, e)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={clearLongPress}
-                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
               >
-                <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
+                <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                   {selectedNftIds.has(nft.identifier) && (
                     <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                       <Zap className="w-3 h-3 text-white fill-current" />
@@ -1354,9 +1360,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   onTouchStart={(e) => startLongPress(nft, e)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={clearLongPress}
-                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                  className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
                 >
-                  <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
+                  <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                     {selectedNftIds.has(nft.identifier) && (
                       <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                         <Zap className="w-3 h-3 text-white fill-current" />
@@ -1521,9 +1527,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     onTouchStart={(e) => startLongPress(nft, e)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={clearLongPress}
-                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                    className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
                   >
-                    <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
+                    <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                       {selectedNftIds.has(nft.identifier) && (
                         <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                           <Zap className="w-3 h-3 text-white fill-current" />
@@ -1592,9 +1598,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                 onTouchStart={(e) => startLongPress(nft, e)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={clearLongPress}
-                className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
+                className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}
               >
-                <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden relative">
+                <div className="aspect-square bg-transparent dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                   {selectedNftIds.has(nft.identifier) && (
                     <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                       <Zap className="w-3 h-3 text-white fill-current" />
@@ -1682,8 +1688,8 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     onTouchStart={(e) => startLongPress(nft, e)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={clearLongPress}
-                    className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
-                    <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden relative">
+                    className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
+                    <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                       {selectedNftIds.has(nft.identifier) && (
                         <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                           <Zap className="w-3 h-3 text-white fill-current" />
@@ -1751,8 +1757,8 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   onTouchStart={(e) => startLongPress(nft, e)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={clearLongPress}
-                  className={`nft-card group relative cursor-pointer overflow-hidden rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
-                  <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden relative">
+                  className={`nft-card group relative cursor-pointer overflow-visible rounded-3xl bg-white dark:bg-[#1a1a1a] border transition-all hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openMenuId === i ? 'z-40' : 'z-0'} ${selectedNftIds.has(nft.identifier) ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-100 dark:border-white/5'}`}>
+                  <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 overflow-hidden rounded-t-3xl relative">
                     {selectedNftIds.has(nft.identifier) && (
                       <div className="absolute bottom-3 right-3 z-30 w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-[#1a1a1a] animate-in zoom-in-50 duration-200">
                         <Zap className="w-3 h-3 text-white fill-current" />
@@ -1788,9 +1794,102 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       );
     }
 
+    const floorMap = new Map<string, number>();
+    for (const stat of portfolio.collectionStats) {
+      floorMap.set(stat.collection, stat.floorEgld || 0);
+    }
+
+    const getFolderEgldValue = (folderId: string | number) => {
+      const folderItems = folderId === 'favorites'
+        ? firebaseFavorites
+        : (firebaseFolderContents[folderId.toString()] || []);
+      let total = 0;
+      for (const item of folderItems) {
+        const floor = floorMap.get(item.collection) || 0;
+        const qty = parseInt(item.balance || '1', 10) || 1;
+        total += floor * qty;
+      }
+      return total;
+    };
+
+    const getColorIndex = (color?: FolderLabelColorId) => {
+      const idx = FOLDER_LABEL_COLORS.findIndex((c) => c.id === (color || 'orange'));
+      return idx === -1 ? 0 : idx;
+    };
+
+    const sortedFolders = dynamicUserFolders
+      .filter((folder) => !deferredSearchQuery || folder.name.toLowerCase().includes(searchLower))
+      .slice()
+      .sort((a, b) => {
+        if (folderSortBy === 'AZ') {
+          return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        }
+        if (folderSortBy === 'COLOR') {
+          const diff = getColorIndex(a.labelColor) - getColorIndex(b.labelColor);
+          if (diff !== 0) return diff;
+          return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        }
+        if (folderSortBy === 'COUNT') {
+          const diff = b.itemCount - a.itemCount;
+          if (diff !== 0) return diff;
+          return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        }
+        if (folderSortBy === 'VALUE') {
+          const diff = getFolderEgldValue(b.id) - getFolderEgldValue(a.id);
+          if (diff !== 0) return diff;
+          return b.itemCount - a.itemCount;
+        }
+        return 0;
+      });
+
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* Folder Sort Control */}
+        <div className="flex items-center justify-center sm:justify-end gap-2">
+          <div className="relative inline-flex items-center">
+            <select
+              value={folderSortBy}
+              onChange={(e) => {
+                setFolderSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COLOR' | 'COUNT' | 'VALUE');
+                haptics.trigger('selection');
+              }}
+              className="appearance-none h-9 pl-4 pr-9 rounded-full font-black text-[11px] bg-white dark:bg-[#1a1a1d] border border-gray-200/90 dark:border-white/10 text-gray-700 dark:text-gray-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 cursor-pointer hover:border-orange-500/50 transition-colors"
+              aria-label="Sort folders"
+            >
+              <option value="DEFAULT" className="bg-white dark:bg-[#1a1a1a]">Sort: Default</option>
+              <option value="AZ" className="bg-white dark:bg-[#1a1a1a]">Sort: A → Z</option>
+              <option value="COLOR" className="bg-white dark:bg-[#1a1a1a]">Sort: Label Color</option>
+              <option value="COUNT" className="bg-white dark:bg-[#1a1a1a]">Sort: Most Items</option>
+              <option value="VALUE" className="bg-white dark:bg-[#1a1a1a]">Sort: EGLD Value</option>
+            </select>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400 pointer-events-none absolute right-3.5"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+          {folderSortBy !== 'DEFAULT' && (
+            <button
+              type="button"
+              onClick={() => {
+                setFolderSortBy('DEFAULT');
+                haptics.trigger('selection');
+              }}
+              className="px-2.5 py-1 text-[10px] font-black text-red-500 hover:text-red-600 underline"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <div className={`grid ${isLargeGrid ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'} gap-3 md:gap-6`}>
           <button
             onClick={() => {
               if (firebaseFolders.length >= maxFolders) {
@@ -1810,11 +1909,11 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             </div>
           </button>
 
-          {dynamicUserFolders.filter(folder => !searchQuery || folder.name.toLowerCase().includes(searchLower)).map((folder) => (
+          {sortedFolders.map((folder) => (
             <div
               key={folder.id}
               onClick={() => handleFolderClick(folder)}
-              className="group relative cursor-pointer p-0 pb-3 md:p-0 md:pb-4 rounded-[2rem] md:rounded-[2.5rem] bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/5 transition-all flex flex-col hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98]"
+              className={`group relative cursor-pointer overflow-visible p-0 pb-3 md:p-0 md:pb-4 rounded-[2rem] md:rounded-[2.5rem] bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/5 transition-all flex flex-col hover:shadow-2xl hover:shadow-orange-500/10 active:scale-[0.98] ${openFolderMenuId === folder.id ? 'z-40' : 'z-0'}`}
             >
 
 
@@ -1843,36 +1942,98 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   </div>
                 )}
                 {folder.itemCount > 0 && (
-                  <div className="absolute top-3 right-3 z-30 bg-orange-500 text-white text-[9px] md:text-[10px] font-black px-2 py-0.5 md:px-2.5 md:py-1 rounded-full shadow-lg border-2 border-white dark:border-[#1a1a1a]">
+                  <div className={`absolute top-3 right-3 z-30 text-[9px] md:text-[10px] font-black px-2 py-0.5 md:px-2.5 md:py-1 rounded-full shadow-lg border-2 border-white dark:border-[#1a1a1a] transition-colors ${
+                    (FOLDER_LABEL_COLORS.find((c) => c.id === folder.labelColor) ?? FOLDER_LABEL_COLORS[0]).badgeClass
+                  }`}>
                     {folder.itemCount} Items
                   </div>
                 )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 mt-auto w-full px-4 md:px-5">
+                <div className="flex items-center space-x-2 md:space-x-3 min-w-0 flex-1">
+                  <div className="w-6 h-6 md:w-8 md:h-8 flex-shrink-0 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors">
+                    {folder.id === 'favorites' ? <Heart className="w-3 h-3 md:w-3.5 md:h-3.5" /> : <Folder className="w-3 h-3 md:w-3.5 md:h-3.5" />}
+                  </div>
+                  <h3 className="text-[13px] md:text-sm font-black dark:text-white text-gray-900 group-hover:text-orange-500 transition-colors truncate">
+                    {folder.name}
+                  </h3>
+                </div>
 
                 {folder.id !== 'favorites' && (
                   <div
-                    className="absolute bottom-2 right-2 md:bottom-4 md:right-4 z-30"
+                    className="relative shrink-0"
                     onMouseDown={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
                   >
-                    <GlassButton
-                      size="sm"
-                      material={openFolderMenuId === folder.id ? 'tinted' : 'clear'}
-                      tint={openFolderMenuId === folder.id ? undefined : 0.35}
-                      pull={false}
+                    <button
+                      type="button"
                       onClick={(e) => toggleFolderMenu(e, folder.id)}
-                      className={`w-9 h-9 !px-0 shadow-lg ${openFolderMenuId === folder.id ? 'bg-orange-500 text-white shadow-orange-500/25' : 'text-white'}`}
+                      className={`w-9 h-9 rounded-full inline-flex items-center justify-center backdrop-blur-md border transition-all active:scale-95 ${
+                        openFolderMenuId === folder.id
+                          ? 'bg-orange-500 border-orange-500 text-white shadow-lg shadow-orange-500/25'
+                          : 'bg-gray-100/90 dark:bg-white/10 border-gray-200/90 dark:border-white/15 text-gray-600 dark:text-gray-300 hover:text-orange-500 hover:border-orange-500/40'
+                      }`}
                       aria-label="Folder actions"
                     >
                       <Settings className={`w-4 h-4 transition-transform duration-500 ${openFolderMenuId === folder.id ? 'rotate-180' : 'group-hover:rotate-45'}`} />
-                    </GlassButton>
+                    </button>
 
-                    {openFolderMenuId === folder.id && (
-                      mounted && window.innerWidth < 768 ? createPortal(
+                    {openFolderMenuId === folder.id && (() => {
+                      const activeColorId: FolderLabelColorId = folder.labelColor || 'orange';
+                      const handlePickColor = (e: React.MouseEvent, colorId: FolderLabelColorId) => {
+                        e.stopPropagation();
+                        if (!hasProAccess) {
+                          setOpenFolderMenuId(null);
+                          showToast('This feature is only for PRO users. Get a Bacon PASS license to unlock it!', 'error');
+                          return;
+                        }
+                        haptics.trigger('selection');
+                        void fbSetFolderLabelColor(folder.id.toString(), colorId);
+                        setOpenFolderMenuId(null);
+                      };
+
+                      return mounted && window.innerWidth < 768 ? createPortal(
                         <>
                           <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setOpenFolderMenuId(null); }} />
                           <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="fixed bottom-0 left-0 right-0 z-[70] w-full animate-in slide-in-from-bottom-full duration-300">
                             <GlassCard blur={12} tint={0.8} className="w-full rounded-t-[2rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-                              <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+                              <div className="w-12 h-1.5 bg-gray-300/60 dark:bg-white/20 rounded-full mx-auto mb-5 md:hidden" />
+
+                              {/* PRO Folder Label Color Picker */}
+                              <div className="px-4 py-3">
+                                <div className="flex items-center justify-between mb-3">
+                                  <span className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
+                                    Label Color
+                                  </span>
+                                  {!hasProAccess && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-500 text-[9px] font-black uppercase tracking-wider">
+                                      <Lock className="w-2.5 h-2.5" /> PRO
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  {FOLDER_LABEL_COLORS.map((color) => {
+                                    const isSelected = activeColorId === color.id;
+                                    return (
+                                      <button
+                                        key={color.id}
+                                        type="button"
+                                        onClick={(e) => handlePickColor(e, color.id)}
+                                        title={hasProAccess ? color.label : `${color.label} (PRO)`}
+                                        aria-label={`Set label color ${color.label}`}
+                                        className={`w-10 h-10 rounded-full ${color.swatchClass} flex items-center justify-center shadow-md transition-all active:scale-90 ${
+                                          isSelected ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900 ring-white dark:ring-white scale-110' : 'opacity-85 hover:opacity-100'
+                                        } ${!hasProAccess ? 'opacity-50' : ''}`}
+                                      >
+                                        {isSelected && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div className="h-[1px] bg-black/10 dark:bg-white/10 my-2" />
                               <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-4 py-4 rounded-2xl text-sm font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
                                 <div className="flex items-center gap-4"><Share2 className="w-5 h-5 text-blue-500" /><span>Share</span></div>
                               </button>
@@ -1885,8 +2046,42 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                         </>,
                         document.body
                       ) : (
-                        <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="absolute bottom-12 right-0 z-50 w-44 animate-in zoom-in-95 duration-200">
-                          <GlassCard blur={12} tint={0.8} className="w-full rounded-2xl p-1.5">
+                        <div ref={folderMenuRef} onClick={(e) => e.stopPropagation()} className="absolute bottom-12 right-0 z-50 w-52 animate-in zoom-in-95 duration-200">
+                          <GlassCard blur={12} tint={0.8} className="w-full rounded-2xl p-2">
+                            {/* PRO Folder Label Color Picker */}
+                            <div className="px-2 py-2">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
+                                  Label Color
+                                </span>
+                                {!hasProAccess && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-500 text-[8px] font-black uppercase tracking-wider">
+                                    <Lock className="w-2.5 h-2.5" /> PRO
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between gap-1.5">
+                                {FOLDER_LABEL_COLORS.map((color) => {
+                                  const isSelected = activeColorId === color.id;
+                                  return (
+                                    <button
+                                      key={color.id}
+                                      type="button"
+                                      onClick={(e) => handlePickColor(e, color.id)}
+                                      title={hasProAccess ? color.label : `${color.label} (PRO)`}
+                                      aria-label={`Set label color ${color.label}`}
+                                      className={`w-6 h-6 rounded-full ${color.swatchClass} flex items-center justify-center shadow transition-all hover:scale-110 active:scale-90 ${
+                                        isSelected ? 'ring-2 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900 ring-gray-900 dark:ring-white scale-110' : 'opacity-85 hover:opacity-100'
+                                      } ${!hasProAccess ? 'opacity-50' : ''}`}
+                                    >
+                                      {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="h-[1px] bg-black/10 dark:bg-white/10 my-1" />
                             <button onClick={(e) => handleShareFolder(e, folder)} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-gray-800 dark:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all">
                               <div className="flex items-center gap-2"><Share2 className="w-4 h-4 text-blue-500" /><span>Share</span></div>
                             </button>
@@ -1896,21 +2091,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                             </button>
                           </GlassCard>
                         </div>
-                      )
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
-              </div>
-
-              <div className="flex flex-col mt-auto w-full px-4 md:px-5">
-                <div className="flex items-center space-x-2 md:space-x-3 min-w-0">
-                  <div className="w-6 h-6 md:w-8 md:h-8 flex-shrink-0 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors">
-                    {folder.id === 'favorites' ? <Heart className="w-3 h-3 md:w-3.5 md:h-3.5" /> : <Folder className="w-3 h-3 md:w-3.5 md:h-3.5" />}
-                  </div>
-                  <h3 className="text-[13px] md:text-sm font-black dark:text-white text-gray-900 group-hover:text-orange-500 transition-colors truncate">
-                    {folder.name}
-                  </h3>
-                </div>
               </div>
             </div>
           ))}
@@ -1964,7 +2148,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             ]}
           />
 
-          <div className="flex items-center justify-center gap-2.5 w-full max-w-md">
+          <div className={`flex items-center justify-center w-full max-w-md transition-all duration-300 ${isSearchExpanded || searchQuery ? 'gap-0 md:gap-2.5' : 'gap-2.5'}`}>
             <div
               ref={searchContainerRef}
               onClick={() => {
@@ -1973,9 +2157,9 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   setTimeout(() => searchInputRef.current?.focus(), 50);
                 }
               }}
-              className={`relative flex items-center h-10 rounded-full bg-white dark:bg-[#1a1a1d] border shadow-sm transition-all duration-300 ease-out origin-right overflow-hidden ${
+              className={`relative flex items-center h-10 rounded-full bg-white dark:bg-[#1a1a1d] border shadow-sm transition-all duration-300 ease-out origin-left md:origin-right overflow-hidden ${
                 isSearchExpanded || searchQuery
-                  ? 'w-48 sm:w-64 border-orange-500/50 ring-2 ring-orange-500/20 px-3.5 cursor-text'
+                  ? 'w-full max-w-[330px] md:w-64 md:max-w-none border-orange-500/50 ring-2 ring-orange-500/20 px-4 md:px-3.5 cursor-text'
                   : 'w-10 justify-center border-gray-200/90 dark:border-white/10 hover:border-orange-500/50 cursor-pointer shrink-0'
               }`}
               title={!isSearchExpanded && !searchQuery ? 'Search items' : undefined}
@@ -2026,6 +2210,14 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
               )}
             </div>
 
+            {/* Sibling Toolbar Controls (smoothly slide & fade out on mobile while search is active) */}
+            <div
+              className={`flex items-center gap-2.5 transition-all duration-300 ease-out origin-right ${
+                isSearchExpanded || searchQuery
+                  ? 'max-w-0 opacity-0 scale-90 translate-x-4 pointer-events-none overflow-hidden md:max-w-[320px] md:opacity-100 md:scale-100 md:translate-x-0 md:pointer-events-auto md:overflow-visible'
+                  : 'max-w-[320px] opacity-100 scale-100 translate-x-0 overflow-visible'
+              }`}
+            >
             {/* Grid Layout Toggle (Liquid Glass Lens) */}
             <GlassTabs<'compact' | 'large'>
               aria-label="Grid layout"
@@ -2094,23 +2286,50 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
             >
               <TrendingUp className={`w-4 h-4 ${showValueCard ? 'text-white' : 'text-orange-500'}`} />
             </GlassButton>
+
+            {/* Mobile Filter Sheet Trigger */}
+            {viewMode === 'Collectibles' && activeTab !== 'Listed' && (
+              <div className="relative md:hidden shrink-0">
+                <GlassButton
+                  size="md"
+                  material="tinted"
+                  pull={false}
+                  onClick={() => {
+                    setIsMobileFilterOpen(true);
+                    haptics.trigger('selection');
+                  }}
+                  className={`w-10 h-10 !px-0 shrink-0 border transition-colors ${
+                    filterType !== 'ALL' || sortBy !== 'DEFAULT' || selectedCollectionFilter
+                      ? 'bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/20'
+                      : 'bg-white dark:bg-[#1a1a1d] border-gray-200/90 dark:border-white/10 text-gray-700 dark:text-gray-200'
+                  }`}
+                  title="Filters & Sort"
+                  aria-label="Open filters"
+                >
+                  <Filter className="w-4 h-4" />
+                </GlassButton>
+                {(filterType !== 'ALL' || sortBy !== 'DEFAULT' || selectedCollectionFilter) && (
+                  <span className="pointer-events-none absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white dark:bg-zinc-900 border border-orange-500 text-orange-500 text-[9px] font-black flex items-center justify-center shadow">
+                    {(filterType !== 'ALL' ? 1 : 0) + (sortBy !== 'DEFAULT' ? 1 : 0) + (selectedCollectionFilter ? 1 : 0)}
+                  </span>
+                )}
+              </div>
+            )}
+            </div>
           </div>
 
-          {/* Advanced Filter Toolbar (Type & Collection Pills) */}
-          {viewMode === 'Collectibles' && (
-            <div className="flex flex-col items-center gap-3 w-full max-w-2xl mx-auto pt-1 animate-in fade-in duration-300">
+          {/* Desktop Advanced Filter Toolbar (hidden on mobile -> replaced by Bottom Sheet) */}
+          {viewMode === 'Collectibles' && activeTab !== 'Listed' && (
+            <div className="hidden md:flex flex-col items-center gap-3 w-full max-w-2xl mx-auto pt-1 animate-in fade-in duration-300">
               <div className="flex items-center justify-center gap-2 flex-wrap text-xs">
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mr-1 flex items-center gap-1">
                   <Filter className="w-3 h-3 text-orange-500" /> Filter:
                 </span>
-                <GlassTabs<'ALL' | 'NFT' | 'SFT' | 'LISTED'>
+                <GlassTabs<'ALL' | 'NFT' | 'SFT'>
                   aria-label="Filter asset type"
                   value={filterType}
                   onValueChange={(t) => {
                     setFilterType(t);
-                    if (t === 'LISTED') {
-                      setActiveCollectionId(null);
-                    }
                     haptics.trigger('selection');
                   }}
                   size="sm"
@@ -2120,11 +2339,10 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     { value: 'ALL', label: <span className={`font-black text-[11px] ${filterType === 'ALL' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>All Types</span> },
                     { value: 'NFT', label: <span className={`font-black text-[11px] ${filterType === 'NFT' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>NFTs</span> },
                     { value: 'SFT', label: <span className={`font-black text-[11px] ${filterType === 'SFT' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>SFTs</span> },
-                    { value: 'LISTED', label: <span className={`font-black text-[11px] ${filterType === 'LISTED' ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>Listed</span> },
                   ]}
                 />
 
-                <div className="h-4 w-px bg-gray-200 dark:bg-white/10 mx-1" />
+                <div className="hidden md:block h-4 w-px bg-gray-200 dark:bg-white/10 mx-1" />
 
                 <div className="relative inline-flex items-center">
                   <select
@@ -2304,6 +2522,34 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
         setSelectedPaymentToken={setSelectedPaymentToken}
         onSell={handleSellNft}
         paymentTokens={ooxPaymentTokens}
+      />
+
+      {/* Mobile Filter Bottom Sheet */}
+      <MobileFilterSheet
+        isOpen={isMobileFilterOpen}
+        onClose={() => setIsMobileFilterOpen(false)}
+        filterType={filterType}
+        setFilterType={(t) => {
+          setFilterType(t);
+          haptics.trigger('selection');
+        }}
+        sortBy={sortBy}
+        setSortBy={(s) => {
+          setSortBy(s);
+          haptics.trigger('selection');
+        }}
+        selectedCollectionFilter={selectedCollectionFilter}
+        setSelectedCollectionFilter={(c) => {
+          setSelectedCollectionFilter(c);
+          haptics.trigger('selection');
+        }}
+        availableCollections={availableCollections}
+        onReset={() => {
+          setFilterType('ALL');
+          setSortBy('DEFAULT');
+          setSelectedCollectionFilter(null);
+          haptics.trigger('selection');
+        }}
       />
 
       {/* Change Price Modal (OOX Listed) */}
