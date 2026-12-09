@@ -50,6 +50,7 @@ import { NftDetailModal } from './tab/NftDetailModal';
 import { GlassTabs, GlassButton, GlassCard } from '@/components/liquid-glass';
 import { fetchOOXPaymentTokens, formatAmount, type OOXPaymentToken, type SellListingOptions } from '@/lib/oox';
 import { useOoxListings, type OoxListedItem } from '@/hooks/useOoxListings';
+import { useOoxRarityBatch } from '@/hooks/useOoxRarity';
 import { useProgressiveRender } from '@/hooks/useProgressiveRender';
 
 
@@ -112,7 +113,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
   const selectedNftIds = useMemo(() => new Set(selectedNfts.map((n) => n.identifier)), [selectedNfts]);
   const favoriteNftIds = useMemo(() => new Set(firebaseFavorites.map((f) => f.identifier)), [firebaseFavorites]);
   const favoriteCollectionIds = useMemo(() => new Set(firebaseFavoriteCollections), [firebaseFavoriteCollections]);
-  const [sortBy, setSortBy] = useState<'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR'>('DEFAULT');
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR' | 'RAREST'>('DEFAULT');
   const [folderSortBy, setFolderSortBy] = useState<'DEFAULT' | 'AZ' | 'COLOR' | 'COUNT' | 'VALUE'>('DEFAULT');
   const [selectedCollectionFilter, setSelectedCollectionFilter] = useState<string | null>(null);
   const [toastNotice, setToastNotice] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -201,6 +202,12 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
     marketplaceContract: OOX_CONTRACT_ADDRESS,
     enabled: activeTab === 'Listed' && viewMode === 'Collectibles',
   });
+
+  const nftIdentifiersForRarity = useMemo(
+    () => nftsQuery.items.filter((i) => i.type === 'NFT').map((i) => i.identifier),
+    [nftsQuery.items]
+  );
+  const ooxRarity = useOoxRarityBatch(nftIdentifiersForRarity, sortBy === 'RAREST');
 
   const portfolio = usePortfolioTracker(nftsQuery.items, walletAddress);
 
@@ -1101,6 +1108,15 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
       allItems.sort((a, b) => (parseInt(b.balance || '1', 10) || 1) - (parseInt(a.balance || '1', 10) || 1));
     } else if (sortBy === 'FLOOR') {
       allItems.sort((a, b) => (floorMap.get(b.collection) || 0) - (floorMap.get(a.collection) || 0));
+    } else if (sortBy === 'RAREST') {
+      allItems.sort((a, b) => {
+        const ra = ooxRarity.getRank(a.identifier);
+        const rb = ooxRarity.getRank(b.identifier);
+        if (ra === null && rb === null) return 0;
+        if (ra === null) return 1;
+        if (rb === null) return -1;
+        return ra - rb;
+      });
     }
 
     // Grouping logic used by Overview and Collections
@@ -2348,7 +2364,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                   <select
                     value={sortBy}
                     onChange={(e) => {
-                      setSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR');
+                      setSortBy(e.target.value as 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR' | 'RAREST');
                       haptics.trigger('selection');
                     }}
                     className="appearance-none h-9 pl-4 pr-9 rounded-full font-black text-[11px] bg-white dark:bg-[#1a1a1d] border border-gray-200/90 dark:border-white/10 text-gray-700 dark:text-gray-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 cursor-pointer hover:border-orange-500/50 transition-colors"
@@ -2358,6 +2374,7 @@ const TabSystem: React.FC<TabSystemProps> = ({ isFullVersion }) => {
                     <option value="AZ" className="bg-white dark:bg-[#1a1a1a]">Sort: A → Z</option>
                     <option value="COUNT" className="bg-white dark:bg-[#1a1a1a]">Sort: Most Owned</option>
                     <option value="FLOOR" className="bg-white dark:bg-[#1a1a1a]">Sort: Highest Floor</option>
+                    <option value="RAREST" className="bg-white dark:bg-[#1a1a1a]">Sort: Rarest</option>
                   </select>
                   <svg
                     aria-hidden="true"

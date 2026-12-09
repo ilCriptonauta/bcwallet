@@ -5,7 +5,7 @@ import { Filter, X, RotateCcw, ArrowUpDown, Layers } from 'lucide-react';
 import { GlassCard, GlassTabs } from '@/components/liquid-glass';
 
 export type AssetTypeFilter = 'ALL' | 'NFT' | 'SFT';
-export type SortOption = 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR';
+export type SortOption = 'DEFAULT' | 'AZ' | 'COUNT' | 'FLOOR' | 'RAREST';
 
 interface CollectionOption {
   id: string;
@@ -31,6 +31,7 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'AZ', label: 'A → Z' },
   { value: 'COUNT', label: 'Most Owned' },
   { value: 'FLOOR', label: 'Highest Floor' },
+  { value: 'RAREST', label: 'Rarest' },
 ];
 
 export const MobileFilterSheet: React.FC<MobileFilterSheetProps> = memo(({

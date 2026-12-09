@@ -10,12 +10,14 @@ import {
   Send,
   Share2,
   Tag,
+  Trophy,
   X,
   Zap,
 } from 'lucide-react';
 import { NftMedia } from '../NftMedia';
 import { NftActivityHistory } from './NftActivityHistory';
 import { GlassCard } from '@/components/liquid-glass';
+import { useOoxSingleRarity } from '@/hooks/useOoxRarity';
 import type { SelectedItem } from './types';
 import type { NormalizedNft } from '@/helpers';
 import type { OoxListedItem } from '@/hooks/useOoxListings';
@@ -43,6 +45,10 @@ export const NftDetailModal: React.FC<NftDetailModalProps> = memo(({
   onWithdrawListing,
   onOpenChangePrice,
 }) => {
+  const { rarity: openRarity } = useOoxSingleRarity(
+    selectedItem?.type !== 'SFT' ? selectedItem?.identifier : undefined
+  );
+
   if (!selectedItem) return null;
 
   const toNormalized = (): NormalizedNft => ({
@@ -115,6 +121,12 @@ export const NftDetailModal: React.FC<NftDetailModalProps> = memo(({
                     </span>
                   )}
                 </div>
+                {openRarity && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-500 text-[10px] font-black uppercase tracking-wider w-fit">
+                    <Trophy className="w-3 h-3 shrink-0" />
+                    <span>OpenRarity #{openRarity.rank}</span>
+                  </div>
+                )}
                 <div
                   className="flex items-center gap-2 cursor-pointer group/id"
                   onClick={() => {

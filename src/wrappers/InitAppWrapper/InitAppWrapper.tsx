@@ -57,6 +57,20 @@ if (typeof window !== 'undefined') {
       return; // Suppress empty object / raw Event logging
     }
 
+    // Next.js 16.1.6's formatObject has a bug (`Object.getOwnPropertyDescriptor(arg, 'key')`)
+    // that renders ANY non-Error plain object (e.g. WalletConnect / xPortal structured logs)
+    // as `{}` in the error overlay. Route single non-Error object logs to console.warn instead.
+    if (
+      args.length === 1 &&
+      typeof args[0] === 'object' &&
+      args[0] !== null &&
+      !(args[0] instanceof Error) &&
+      !Array.isArray(args[0])
+    ) {
+      console.warn(...args);
+      return;
+    }
+
     originalConsoleError(...args);
   };
 }
