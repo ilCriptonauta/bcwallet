@@ -27,6 +27,32 @@ interface UseNftTransactionsProps {
   OOX_CONTRACT_ADDRESS: string;
 }
 
+const MULTIVERSX_BURN_ADDRESS = 'erd1deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaqtv0gag';
+
+async function checkHasNftBurnRole(
+  apiAddress: string | undefined,
+  collection: string,
+  walletAddress: string
+): Promise<boolean> {
+  if (!apiAddress || !collection || !walletAddress) return false;
+  try {
+    const res = await fetch(`${apiAddress}/collections/${encodeURIComponent(collection)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const roles: Array<{ address?: string; roles?: string[] }> = Array.isArray(data?.roles) ? data.roles : [];
+    return roles.some(
+      (entry) =>
+        entry.address === walletAddress &&
+        Array.isArray(entry.roles) &&
+        entry.roles.includes('ESDTRoleNFTBurn')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function useNftTransactions({
   walletAddress,
   network,
@@ -92,6 +118,10 @@ export function useNftTransactions({
       );
 
       const tx = await txPromise;
+      const minSingleTransferGas = 1_500_000n + BigInt(tx.data.length) * 1_500n;
+      if (tx.gasLimit < minSingleTransferGas) {
+        tx.gasLimit = minSingleTransferGas;
+      }
 
       await signAndSendTransactions({
         transactions: [Transaction.newFromPlainObject(tx.toPlainObject())],
@@ -142,30 +172,52 @@ export function useNftTransactions({
 
     try {
       const factoryConfig = new TransactionsFactoryConfig({ chainID: network.chainId });
-      const factory = new TokenManagementTransactionsFactory({ config: factoryConfig });
 
       const lastDashIndex = nftToBurn.identifier.lastIndexOf('-');
       if (lastDashIndex === -1) throw new Error("Invalid NFT identifier format.");
 
       const collection = nftToBurn.identifier.substring(0, lastDashIndex);
       const nonce = parseInt(nftToBurn.identifier.substring(lastDashIndex + 1), 16);
+      const qty = nftToBurn.type === 'NFT' ? 1 : (parseInt(burnQuantity, 10) || 1);
 
-      const txPromise = factory.createTransactionForBurningQuantity(
-        new Address(walletAddress),
-        {
-          tokenIdentifier: collection,
-          tokenNonce: BigInt(nonce),
-          quantity: BigInt(burnQuantity),
+      const canProtocolBurn = await checkHasNftBurnRole(network?.apiAddress, collection, walletAddress);
+      let tx: Transaction;
+
+      if (canProtocolBurn) {
+        const factory = new TokenManagementTransactionsFactory({ config: factoryConfig });
+        tx = await factory.createTransactionForBurningQuantity(
+          new Address(walletAddress),
+          {
+            tokenIdentifier: collection,
+            tokenNonce: BigInt(nonce),
+            quantity: BigInt(qty),
+          }
+        );
+        tx.gasLimit = 10_000_000n;
+      } else {
+        // Without ESDTRoleNFTBurn on the collection, permanently burn by transferring to the standard dead address
+        const transferFactory = new TransferTransactionsFactory({ config: factoryConfig });
+        const transfer = new TokenTransfer({
+          token: new Token({ identifier: collection, nonce: BigInt(nonce) }),
+          amount: BigInt(qty),
+        });
+        tx = await transferFactory.createTransactionForESDTTokenTransfer(
+          new Address(walletAddress),
+          {
+            receiver: Address.newFromBech32(MULTIVERSX_BURN_ADDRESS),
+            tokenTransfers: [transfer],
+          }
+        );
+        const minGas = 1_500_000n + BigInt(tx.data.length) * 1_500n;
+        if (tx.gasLimit < minGas) {
+          tx.gasLimit = minGas;
         }
-      );
-
-      const tx = await txPromise;
-      tx.gasLimit = 10000000n; // Set explicit high gas limit for burning
+      }
 
       await signAndSendTransactions({
         transactions: [Transaction.newFromPlainObject(tx.toPlainObject())],
         transactionsDisplayInfo: {
-          processingMessage: `Burning ${burnQuantity} edition(s) of ${nftToBurn.name}...`,
+          processingMessage: `Burning ${qty} edition(s) of ${nftToBurn.name}...`,
           errorMessage: 'Failed to burn Asset.',
           successMessage: 'Asset burned successfully!'
         }
@@ -496,18 +548,35 @@ export function useNftTransactions({
 
       if (tokenTransfers.length === 0) return;
 
-      const txPromise = factory.createTransactionForESDTTokenTransfer(
-        new Address(walletAddress),
-        {
-          receiver: recipientAddr,
-          tokenTransfers,
-        }
-      );
+      const MAX_TRANSFERS_PER_TX = 25;
+      const transactions: Transaction[] = [];
 
-      const tx = await txPromise;
+      for (let i = 0; i < tokenTransfers.length; i += MAX_TRANSFERS_PER_TX) {
+        const chunk = tokenTransfers.slice(i, i + MAX_TRANSFERS_PER_TX);
+        const tx = await factory.createTransactionForESDTTokenTransfer(
+          new Address(walletAddress),
+          {
+            receiver: recipientAddr,
+            tokenTransfers: chunk,
+          }
+        );
+
+        // TransferTransactionsFactory underestimates gas for MultiESDTNFTTransfer on NFTs v2 / rich metadata.
+        // Allocate 1.2M gas per NFT + 500k buffer + exact data movement cost (50k + 1500/byte).
+        const safeGasLimit =
+          50_000n +
+          BigInt(tx.data.length) * 1_500n +
+          BigInt(chunk.length) * 1_200_000n +
+          500_000n;
+        if (tx.gasLimit < safeGasLimit) {
+          tx.gasLimit = safeGasLimit;
+        }
+
+        transactions.push(Transaction.newFromPlainObject(tx.toPlainObject()));
+      }
 
       await signAndSendTransactions({
-        transactions: [Transaction.newFromPlainObject(tx.toPlainObject())],
+        transactions,
         transactionsDisplayInfo: {
           processingMessage: `Sending ${nftsToSend.length} asset(s) to ${cleanRecipient}...`,
           errorMessage: 'Failed to send batch Assets.',
@@ -548,9 +617,30 @@ export function useNftTransactions({
 
     try {
       const factoryConfig = new TransactionsFactoryConfig({ chainID: network.chainId });
-      const factory = new TokenManagementTransactionsFactory({ config: factoryConfig });
+      const tokenFactory = new TokenManagementTransactionsFactory({ config: factoryConfig });
+      const transferFactory = new TransferTransactionsFactory({ config: factoryConfig });
+      const burnAddress = Address.newFromBech32(MULTIVERSX_BURN_ADDRESS);
+
+      // Check ESDTRoleNFTBurn once per unique collection
+      const uniqueCollections = Array.from(
+        new Set(
+          nftsToBurn
+            .map((item) => {
+              const idx = item.nft.identifier.lastIndexOf('-');
+              return idx === -1 ? '' : item.nft.identifier.substring(0, idx);
+            })
+            .filter(Boolean)
+        )
+      );
+      const burnRoleMap = new Map<string, boolean>();
+      await Promise.all(
+        uniqueCollections.map(async (col) => {
+          burnRoleMap.set(col, await checkHasNftBurnRole(network?.apiAddress, col, walletAddress));
+        })
+      );
 
       const transactions: Transaction[] = [];
+      const deadTransfers: TokenTransfer[] = [];
 
       for (const item of nftsToBurn) {
         const lastDashIndex = item.nft.identifier.lastIndexOf('-');
@@ -560,24 +650,53 @@ export function useNftTransactions({
         const nonce = parseInt(item.nft.identifier.substring(lastDashIndex + 1), 16);
         const burnQty = item.nft.type === 'NFT' ? 1 : (parseInt(item.quantity, 10) || 1);
 
-        const txPromise = factory.createTransactionForBurningQuantity(
+        if (burnRoleMap.get(collection)) {
+          const tx = await tokenFactory.createTransactionForBurningQuantity(
+            new Address(walletAddress),
+            {
+              tokenIdentifier: collection,
+              tokenNonce: BigInt(nonce),
+              quantity: BigInt(burnQty),
+            }
+          );
+          tx.gasLimit = 10_000_000n;
+          transactions.push(Transaction.newFromPlainObject(tx.toPlainObject()));
+        } else {
+          deadTransfers.push(
+            new TokenTransfer({
+              token: new Token({ identifier: collection, nonce: BigInt(nonce) }),
+              amount: BigInt(burnQty),
+            })
+          );
+        }
+      }
+
+      // Batch dead-address burns in chunks of 25 with safe gas limit
+      const MAX_TRANSFERS_PER_TX = 25;
+      for (let i = 0; i < deadTransfers.length; i += MAX_TRANSFERS_PER_TX) {
+        const chunk = deadTransfers.slice(i, i + MAX_TRANSFERS_PER_TX);
+        const tx = await transferFactory.createTransactionForESDTTokenTransfer(
           new Address(walletAddress),
           {
-            tokenIdentifier: collection,
-            tokenNonce: BigInt(nonce),
-            quantity: BigInt(burnQty),
+            receiver: burnAddress,
+            tokenTransfers: chunk,
           }
         );
-
-        const tx = await txPromise;
-        tx.gasLimit = 10000000n;
+        const safeGasLimit =
+          50_000n +
+          BigInt(tx.data.length) * 1_500n +
+          BigInt(chunk.length) * 1_200_000n +
+          500_000n;
+        if (tx.gasLimit < safeGasLimit) {
+          tx.gasLimit = safeGasLimit;
+        }
         transactions.push(Transaction.newFromPlainObject(tx.toPlainObject()));
       }
 
       if (transactions.length === 0) return;
 
       await signAndSendTransactions({
-        transactions: transactions.map((tx) => Transaction.newFromPlainObject(tx.toPlainObject())),
+        transactions,
         transactionsDisplayInfo: {
           processingMessage: `Burning ${nftsToBurn.length} asset(s)...`,
           errorMessage: 'Failed to burn batch Assets.',
